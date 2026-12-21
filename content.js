@@ -5,7 +5,7 @@
 */
 
 const SITE = {
-  name: "Matt Virgona",
+  name: "matt virgona",
 
   // The game link. Put the game's URL here, e.g. "https://…" or "game/".
   game: {

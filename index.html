@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <canvas id="scene" aria-hidden="true"></canvas>
   <div class="grain" aria-hidden="true"></div>
   <div class="scanlines" aria-hidden="true"></div>
 
@@ -19,9 +20,6 @@
     <a class="play" id="play" href="#"><span>&#9656;</span> <span id="play-label">sandcraft</span></a>
   </main>
 
-  <div class="strata" aria-hidden="true">
-    <span></span><span></span><span></span><span></span><span></span>
-  </div>
 
   <div id="cursor" aria-hidden="true">
     <svg class="ghost red" viewBox="0 0 20 24"><path d="M1 1 L1 19 L6 14.5 L9.5 22 L12.5 20.7 L9 13.3 L15.5 13.3 Z" fill="currentColor"/></svg>
@@ -31,5 +29,6 @@
 
   <script src="content.js"></script>
   <script src="script.js"></script>
+  <script type="module" src="scene.js"></script>
 </body>
 </html>

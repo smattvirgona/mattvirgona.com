@@ -2,6 +2,8 @@
 
 Static portfolio site — plain HTML/CSS/JS, no build step.
 
+The background is `scene.js`: Sandcraft-style voxel country (red sand, a creek, spinifex, ghost gums, ranges with a gap) and voxel towers, rendered with Three.js (r0.165, loaded from jsDelivr) and painted over MilkDrop-style with feedback trails. If WebGL or the library can't load, the plain CSS background shows instead. With reduced motion on, it paints one still frame.
+
 ## Editing
 
 | What | Where |
@@ -10,6 +12,7 @@ Static portfolio site — plain HTML/CSS/JS, no build step.
 | Colors and fonts | top of `style.css` (`:root`) |
 | Layout / sections | `index.html` |
 | The glitching cursor | `CURSOR` at the top of `script.js`, and the `#cursor` rules in `style.css` |
+| The moving picture (voxel country, towers, painted trails) | `LOOK` at the top of `scene.js` |
 
 
 To preview locally:

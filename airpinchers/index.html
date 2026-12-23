@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en" data-alone>
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Air Pinchers</title>
+<meta name="description" content="Make planets, suns and black holes with your bare hands. For a Quest headset.">
+<base href="cosmos/">
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #04050a; color: #e9e4dc; overflow: hidden; font: 400 15px/1.5 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+  canvas { position: fixed; inset: 0; touch-action: none; }
+  #panel { position: fixed; left: 28px; bottom: 28px; width: min(370px, calc(100vw - 56px)); }
+  #panel.off { display: none; }
+  h1 { font-size: 26px; font-weight: 500; margin: 0 0 14px; }
+  .go { display: flex; gap: 10px; margin-bottom: 18px; }
+  button { font: inherit; cursor: pointer; border-radius: 10px; padding: 11px 16px; flex: 1; background: #f3c48f; color: #1a120a; border: 1px solid transparent; font-weight: 600; }
+  button:hover:not(:disabled), button:focus-visible { border-color: #fff3df; outline: none; }
+  details { margin-top: 12px; } summary { cursor: pointer; font-weight: 600; color: #f3c48f; } details dl { margin-top: 8px; }
+  #panel { max-height: calc(100vh - 56px); overflow: auto; }
+  .shelf { font-size: 14px; margin: 12px 0 0; }
+  .nohead { display: none; margin: 0 0 14px; } html.flat .nohead { display: block; } html.flat .go { display: none; } @media (pointer: coarse) { .mouse { display: none; } }
+  .ear { margin-top: 14px; background: none; color: #f3c48f; border-color: rgba(243, 196, 143, .4); font-weight: 500; padding: 8px 14px; }
+  button:disabled { background: #57504a; color: #d5cdc4; cursor: default; }
+  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; font-size: 14px; } dt { font-weight: 600; } dd { margin: 0; opacity: .86; }
+  a { color: #f3c48f; } #beat, #note { font-size: 13px; opacity: .75; margin: 12px 0 0; min-height: 1em; }
+</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three/build/three.module.js", "three/addons/": "../vendor/three/jsm/" } }</script>
+</head>
+<body>
+<div id="panel">
+  <h1>Air Pinchers</h1>
+  <p class="nohead">Made for bare hands in a Quest headset: open this page in its browser. <span class="mouse">Here you can play a little with the mouse: click for asteroids, hold for an atom, right button for clouds.</span></p>
+  <div class="go"><button id="room">In your room</button><button id="space">In space</button></div>
+  <dl>
+    <dt>Two hands, pull</dt><dd>a blob of gas, as big as you pull it. Let go and it stays gas</dd>
+    <dt>Keep holding it</dt><dd>it cooks: a glowing world, then a sun, then a black hole</dd>
+    <dt>Or hold with one</dt><dd>other palm near: cooks it. Other fist near: cools it into seas and ice</dd>
+    <dt>Hold out your palm</dt><dd>a planet settles into it. Turn it with your fingers, throw it, or crush it</dd>
+    <dt>Quick pinch</dt><dd>asteroids: scatter them round a world</dd>
+    <dt>Pinch and hold</dt><dd>one hand: an atom. Longer for more arms</dd>
+    <dt>Bring atoms together</dt><dd>they join, become a cell, and the cell gives a world life</dd>
+    <dt>Fist, then open</dt><dd>a cloud. It colours the sky, or a world</dd>
+    <dt>Chop a world</dt><dd>through the middle: it opens. At its edge: a ring</dd>
+    <dt>Sweep a hand</dt><dd>stirs the whole sky</dd>
+  </dl>
+  <p class="shelf"><b>Turn your left palm to your face</b> for a shelf of things to take. Rest a finger on one to see how it is made.</p>
+  <details><summary>Stranger things</summary><dl>
+    <dt>Wormhole</dt><dd>take a black hole in both hands and pull it in two. Reach in, or throw something through</dd>
+    <dt>Pulsar</dt><dd>hold a fist near a sun until it dies, then flick it</dd>
+    <dt>Pocket universe</dt><dd>make a ring with both thumbs and forefingers, then draw your hands apart. Flick it to burst it</dd>
+    <dt>Ripples in space</dt><dd>bring two black holes together</dd>
+    <dt>Flat world</dt><dd>press one into a wall, or between your palms. Pinch it to peel it off</dd>
+    <dt>Undecided world</dt><dd>five atoms: a ring with a tail. Then look away</dd>
+    <dt>Borrowed size</dt><dd>fit something far away between finger and thumb, and pinch</dd>
+    <dt>Something unseen</dt><dd>is out there. Asteroids know where</dd>
+  </dl></details>
+  <button id="ear" class="ear">Listen to music in the room</button>
+  <p id="beat"></p><p id="note"><a href="../../">matt virgona</a> · <a href="../CREDITS.txt">Credits</a></p>
+</div>
+<script type="module" src="./main.js?v=12"></script>
+</body>
+</html>

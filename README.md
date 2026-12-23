@@ -8,12 +8,14 @@ The background is `scene.js`: Sandcraft-style voxel country (red sand, a creek, 
 
 | What | Where |
 |---|---|
-| Name and game link | `content.js` |
+| Name and links | `content.js` |
 | Colors and fonts | top of `style.css` (`:root`) |
 | Layout / sections | `index.html` |
 | The glitching cursor | `CURSOR` at the top of `script.js`, and the `#cursor` rules in `style.css` |
 | The moving picture (voxel country, towers, painted trails) | `LOOK` at the top of `scene.js` |
 
+
+`airpinchers/` is a built copy of the Air Pinchers headset toy. Do not edit it here: change it in its own project and run `node tools/build_site.mjs <this folder>/airpinchers`.
 
 To preview locally:
 

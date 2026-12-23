@@ -61,6 +61,7 @@ h1 {
 }
 @keyframes flow { to { background-position: 300% 0; } }
 
+.links { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
 .play {
   font-family: var(--mono);
   font-size: clamp(16px, 2.2vw, 22px);

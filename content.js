@@ -12,4 +12,10 @@ const SITE = {
     label: "sandcraft",
     url: "https://game.mattvirgona.com",
   },
+
+  // The headset toy. It lives in this repo, in airpinchers/.
+  toy: {
+    label: "air pinchers",
+    url: "airpinchers/",
+  },
 };

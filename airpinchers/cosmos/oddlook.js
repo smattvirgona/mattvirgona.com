@@ -1,0 +1,40 @@
+// How the stranger things look: the mouths of a wormhole, the beams of a dead star, bubbles.
+import * as THREE from 'three';
+import { heatColor } from './worlds.js?v=7';
+import { seeSky } from './fluid.js?v=3';
+
+const OVER = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor }, ADD = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
+const LAW = { back: '#ffd9a0', up: '#a8ff9c', slow: '#9cc4ff' }, hue = new THREE.Color();
+export function createOddLook(parent, L, { vol, sky, fluid, sea }) {
+  const see = seeSky(sky, fluid, L.uDeepC), quad = new THREE.PlaneGeometry(2, 2), V = new THREE.Vector3(), W2 = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+  // a mouth is a ball you see out of, on the other side: whatever is beyond the other mouth, in the direction you are looking
+  const gates = [0, 1].map(() => {
+    const U = { ...L, ...see.uniforms, uVol: { value: vol }, uSkyA: sky.uSkyA, uSkyB: sky.uSkyB, uSkyMix: sky.uSkyMix, uA: { value: new THREE.Vector3() }, uB2: { value: new THREE.Vector3() }, uR: { value: 0.08 }, uK: { value: 0 }, uB: sea.U.uB, uBc: sea.U.uBc, uSeed: { value: 0 }, uIn: { value: 0 } };
+    const m = new THREE.Mesh(quad, new THREE.ShaderMaterial({ ...OVER, uniforms: U,
+      vertexShader: 'uniform vec3 uA; uniform float uR; varying vec3 vW; void main() { vec3 f = normalize(cameraPosition - uA), r = normalize(cross(vec3(0.0, 1.0, 0.0), f)), u = cross(f, r); vW = uA + (r * position.x + u * position.y) * uR * 1.9; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }',
+      fragmentShader: /* glsl */ `precision highp sampler3D; varying vec3 vW; uniform sampler3D uVol; uniform sampler2D uSkyA, uSkyB; uniform float uSkyMix, uR, uK, uTime, uSeed, uIn; uniform vec3 uA, uB2; uniform vec4 uB[6]; uniform vec3 uBc[6]; ${see.glsl}
+        void main() { vec3 rd = normalize(vW - cameraPosition), oc = cameraPosition - uA; float R = uR * uK, b = dot(oc, rd), c2 = dot(oc, oc) - b * b, x = sqrt(max(c2, 0.0)) / R; vec3 col = vec3(0.0); float a = 0.0;
+          vec4 z = texture(uVol, vec3(normalize(oc + rd * -b).xy * 0.5, uTime * 0.03 + uSeed)); float rim = x + (z.r - 0.5) * 0.10;
+          if (x < 1.0) { float h = sqrt(1.0 - x * x); vec3 n = (oc + rd * (-b - h * R)) / R, e0 = normalize(n - rd * dot(n, rd) + 1e-5); float an = 2.3 * pow(x, 1.8); vec3 d = rd * cos(an) + e0 * sin(an), p = uB2 + d * R;      // everything round the other mouth is in here, gathered toward the rim
+            col = sky(d) * 1.35 + vec3(0.02, 0.03, 0.05); for (int i = 0; i < 6; i++) { if (uB[i].w <= 0.0) break; vec3 q = uB[i].xyz - p; float t = dot(q, d); if (t < 0.0) continue; float e = length(q - d * t) / uB[i].w; vec3 nn = normalize(p + d * t - uB[i].xyz); float star = step(1.0, uBc[i].r + uBc[i].g + uBc[i].b); vec4 k = texture(uVol, nn * 0.8 + uB[i].w * 9.0); col = mix(col, uBc[i] * (star > 0.5 ? 1.2 + 0.4 * k.g : 3.4 * (0.35 + 1.0 * k.g) * (0.35 + 0.75 * max(dot(-nn, d) * -0.4 + 0.6, 0.0))), smoothstep(1.05, 0.95, e)); col += uBc[i] * star * exp(-max(e - 1.0, 0.0) * 2.0) * 0.5; }
+            col *= 1.0 - 0.75 * smoothstep(0.86, 1.0, x); a = 1.0; }
+          float glow = exp(-pow((rim - 1.0) * 13.0, 2.0)) * 1.2 + exp(-max(rim - 1.0, 0.0) * 7.0) * 0.35 * step(1.0, x); vec3 rc = mix(vec3(0.35, 0.65, 1.0), vec3(1.0, 0.75, 0.45), 0.5 + 0.5 * sin(atan(oc.y - rd.y * b, 0.03 + dot(oc + rd * -b, normalize(cross(rd, vec3(0.0, 1.0, 0.0))))) * 2.0 + uTime * 0.6)); col += rc * glow * (0.55 + 0.6 * z.g + uIn); gl_FragColor = vec4(1.0 - exp(-col * 1.5), a) * smoothstep(0.0, 0.3, uK) * smoothstep(1.9, 1.45, x); }` }));
+    m.frustumCulled = false; m.visible = false; m.renderOrder = 29; parent.add(m); return { m, U };
+  });
+  // two soft cones of light from the poles of a pulsar
+  const cone = new THREE.CylinderGeometry(1, 0.05, 1, 28, 1, true); cone.translate(0, 0.5, 0); const beams = Array.from({ length: 4 }, () => { const U = { uC: { value: new THREE.Color() }, uK: { value: 0 }, uTime: L.uTime }, m = new THREE.Mesh(cone, new THREE.ShaderMaterial({ ...ADD, side: THREE.DoubleSide, uniforms: U, vertexShader: 'varying vec3 vN, vW; varying float vY; void main() { vY = position.y; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * vec3(position.x, 0.0, position.z)); gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: 'varying vec3 vN, vW; varying float vY; uniform vec3 uC; uniform float uK, uTime; void main() { float d = distance(vW, cameraPosition), f = abs(dot(normalize(vN), normalize(cameraPosition - vW))); gl_FragColor = vec4(uC * pow(f, 2.2) * pow(1.0 - vY, 1.7) * (0.30 + 0.06 * sin(vY * 40.0 - uTime * 14.0)) * uK * smoothstep(0.12, 0.5, d), 0.0); }' })); m.visible = false; m.frustumCulled = false; m.renderOrder = 33; parent.add(m); return { m, U }; });
+  const col = Object.fromEntries(Object.entries(LAW).map(([k, v]) => [k, new THREE.Color().setStyle(v, THREE.LinearSRGBColorSpace)])), violet = new THREE.Color().setStyle('#8a6cff', THREE.LinearSRGBColorSpace);
+  return { gates, lawColor: col,
+    step(S, odd, dt, stage, { lumps, skins, sparks, head }) {
+      gates.forEach((g, i) => { const w = S.gates[i], o = S.gates[1 - i]; g.m.visible = !!(w && o); if (!w || !o) return; g.U.uA.value.set(...w.p).applyMatrix4(stage.matrixWorld); g.U.uB2.value.set(...o.p).applyMatrix4(stage.matrixWorld); g.U.uR.value = w.r; g.U.uK.value = w.k; g.U.uSeed.value = w.seed; g.U.uIn.value += ((Object.values(odd.reach || {}).some((q) => q && (q.g === w || q.o === w)) ? 1 : 0) - g.U.uIn.value) * dt * 6; g.m.position.set(...w.p); });
+      let n = 0; for (const w of S.worlds) { if (w.star !== 2 || !(w.pulse > 0.03) || n > 2) continue; for (const s of [1, -1]) { const b = beams[n++]; b.m.visible = true; b.m.position.set(...w.p); V.set(...w.beam).multiplyScalar(s); b.m.quaternion.setFromUnitVectors(Y, V); b.m.scale.set(0.30, 2.6, 0.30); heatColor(1.7, b.U.uC.value); b.U.uK.value = w.pulse; } } for (; n < 4; n++) beams[n].m.visible = false;
+      for (const b of S.bubbles) { skins.add(b.p, b.r * (1 + 0.012 * Math.sin(b.age * 2.1)), col[b.law], { look: 4, heat: 0.35, seed: b.seed % 1, alpha: 0.85 }); if (Math.random() < dt * 14) { const z = Math.random() * 2 - 1, a = Math.random() * 6.283, q = Math.sqrt(1 - z * z), d = [Math.cos(a) * q, z, Math.sin(a) * q], up = b.law === 'up' ? 0.25 : 0, sp = b.law === 'slow' ? 0.02 : 0.10; sparks.add(b.p.map((x, k) => x + d[k] * b.r * (b.law === 'back' ? 0.95 : 0.6)), [d[0] * (b.law === 'back' ? -sp : 0.02), d[1] * (b.law === 'back' ? -sp : 0.02) + up, d[2] * (b.law === 'back' ? -sp : 0.02)], col[b.law], b.law === 'slow' ? 5 : 1.6, 0.0011, 3, 0.7); } }
+      // the unseen lump: nothing at first, then the faintest veil
+      if (S.dark?.show > 0.02) skins.add(S.dark.p, 0.17, violet, { look: 4, heat: 0.05, seed: 0.77, alpha: S.dark.show * 0.42 });
+      // a hand on the far side of a wormhole, as light
+      for (const s of ['left', 'right']) { const q = odd.reach?.[s], h = odd.now?.[s]; if (!q || !h?.solid) continue; hue.setHSL(0.68, 0.6, 0.62, THREE.LinearSRGBColorSpace); for (const j of h.solid) if (j.over) lumps.add(j.p, j.r * 1.15, hue, { look: 0, heat: 0.75, seed: 0.2 });
+        // and the fingers between the joints
+        for (const f of ['thumb', 'index-finger', 'middle-finger', 'ring-finger', 'pinky-finger']) { const l = ['-phalanx-proximal', '-phalanx-intermediate', '-phalanx-distal', '-tip'].map((k) => h.solid.find((z) => z.k === f + k)).filter((z) => z && z.over); for (let i = 1; i < l.length; i++) { const a = l[i - 1].p, b = l[i].p, d = b.map((x, k) => x - a[k]), n = Math.hypot(...d) || 1; lumps.add(a.map((x, k) => (x + b[k]) / 2), l[i].r * 0.85, hue, { look: 0, heat: 0.6, axis: d.map((x) => x / n), stretch: Math.max(1, n * 0.62 / l[i].r), seed: 0.3 }); } } }
+      void W2; void head;
+    } };
+}

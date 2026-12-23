@@ -1,0 +1,15 @@
+Air Pinchers uses:
+
+three.js, MIT (vendor/three/LICENSE)
+Hand models from the WebXR Input Profiles, MIT (hands/LICENSE.md)
+MilkDrop 2 Web by Ryan Geiss, Apache 2.0, with parts under BSD 3-Clause and the NS-EEL licence (md2/NOTICE.txt).
+  Changed here: milkdrop_gpu.js and milkdrop_preset.js, to run slowly inside a headset.
+
+MilkDrop presets, by their authors, with thanks:
+  martin - mandelbox explorer - wreck diver nz+ liquititty
+  xtramartin (558)
+  Halfbreak - Plasmic Lava
+  martin - mandelbox explorer - wreck diver nz+ phranq
+  amandio c - typhoon season - shf fab tetragrammaton structure, prime number resonance coriolis, wolfram fractal info xfer
+  placebo heal drift backfire
+  stahlregen & EoS + geiss + krash + pieturp + zylot - dandelion (vaque mix)_1

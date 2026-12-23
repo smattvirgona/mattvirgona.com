@@ -16,6 +16,8 @@ document.title = SITE.name;
 $("name").textContent = SITE.name;
 $("play").href = SITE.game.url;
 $("play-label").textContent = SITE.game.label;
+$("toy").href = SITE.toy.url;
+$("toy-label").textContent = SITE.toy.label;
 
 // Only on a mouse or trackpad, and not when the visitor asks for less motion:
 // everyone else keeps their normal cursor.

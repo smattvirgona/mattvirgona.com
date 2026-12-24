@@ -1,7 +1,7 @@
 // The real room: what things can bump into (and which of them are soft), what hides things behind
 // it, and how the light of the suns falls on your walls and furniture.
 import * as THREE from 'three';
-import { LIGHTS, NL } from './worlds.js?v=7';
+import { LIGHTS, NL } from './worlds.js?v=11';
 import { FLUID } from './fluid.js?v=3';
 
 const SOFT = /couch|bed|sofa|cushion|pillow|chair/;

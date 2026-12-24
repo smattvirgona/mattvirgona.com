@@ -22,6 +22,8 @@
   #code { display: none; } html[data-relay] #code { display: block; margin-bottom: 20px; } html[data-relay] #panel { width: min(420px, calc(100vw - 56px)); max-height: calc(100vh - 56px); overflow: auto; } html[data-relay] .home, html:not([data-relay]) .online { display: none; }
   #code p { margin: 0 0 10px; } #slots { display: flex; gap: 10px; margin-bottom: 12px; align-items: center; } #slots span { width: 52px; height: 52px; border-radius: 12px; border: 1px dashed rgba(255, 220, 180, .35); display: grid; place-items: center; } #slots svg { width: 36px; }
   #signs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; } #signs button { padding: 0; aspect-ratio: 1; display: grid; place-items: center; } #signs svg { width: 62%; } #hall { min-height: 1.5em; margin: 10px 0 0 !important; }
+  #panel { max-height: calc(100vh - 56px); overflow: auto; }
+  .nohead { display: none; margin: 0 0 14px; } html.flat .nohead { display: block; } html.flat .go { display: none; } #back { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); } #back[hidden] { display: none; }
   #beat, #note { font-size: 13px; opacity: .75; margin: 12px 0 0; min-height: 1em; }
 </style>
 <script type="importmap">{ "imports": { "three": "../vendor/three/build/three.module.js", "three/addons/": "../vendor/three/jsm/" } }</script>
@@ -29,6 +31,7 @@
 <body>
 <div id="panel">
   <h1>Air Pinchers: Games</h1>
+  <p class="more" style="margin:0 0 14px">Keepers is with the planets: <a style="color:#f3c48f" href="../">go to the cosmos</a>.</p>
   <div id="code">
     <p><b>Playing together?</b> Touch the four signs on the laptop. Or go straight in to play alone.</p>
     <div id="slots" aria-live="polite"></div><div id="signs"></div><p id="hall" aria-live="polite"></p>
@@ -43,6 +46,6 @@
   <p class="more"><a style="color:#f3c48f" href="../">Cosmos</a> · <a style="color:#f3c48f" href="../party/">Party page for the laptop: who is here, MIDI and OSC</a></p>
   <p id="beat"></p><p id="note"></p>
 </div>
-<script type="module" src="./main.js?v=13"></script>
+<script type="module" src="./main.js?v=25"></script>
 </body>
 </html>

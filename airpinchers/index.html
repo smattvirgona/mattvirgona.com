@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-alone>
+<html lang="en" data-relay="wss://party.mattvirgona.com">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Air Pinchers</title>
@@ -7,56 +7,60 @@
 <base href="cosmos/">
 <link rel="icon" href="data:,">
 <style>
-  html, body { margin: 0; height: 100%; background: #04050a; color: #e9e4dc; overflow: hidden; font: 400 15px/1.5 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+  :root { --ink: #ece6dd; --dim: #b9b1a7; --amber: #f3c48f; }
+  html, body { margin: 0; height: 100%; background: #04050a; color: var(--ink); overflow: hidden; font: 400 15px/1.45 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
   canvas { position: fixed; inset: 0; touch-action: none; }
-  #panel { position: fixed; left: 28px; bottom: 28px; width: min(370px, calc(100vw - 56px)); }
-  #panel.off { display: none; }
-  h1 { font-size: 26px; font-weight: 500; margin: 0 0 14px; }
-  .go { display: flex; gap: 10px; margin-bottom: 18px; }
-  button { font: inherit; cursor: pointer; border-radius: 10px; padding: 11px 16px; flex: 1; background: #f3c48f; color: #1a120a; border: 1px solid transparent; font-weight: 600; }
-  button:hover:not(:disabled), button:focus-visible { border-color: #fff3df; outline: none; }
-  details { margin-top: 12px; } summary { cursor: pointer; font-weight: 600; color: #f3c48f; } details dl { margin-top: 8px; }
-  #panel { max-height: calc(100vh - 56px); overflow: auto; }
-  .shelf { font-size: 14px; margin: 12px 0 0; }
-  .nohead { display: none; margin: 0 0 14px; } html.flat .nohead { display: block; } html.flat .go { display: none; } @media (pointer: coarse) { .mouse { display: none; } }
-  .ear { margin-top: 14px; background: none; color: #f3c48f; border-color: rgba(243, 196, 143, .4); font-weight: 500; padding: 8px 14px; }
-  button:disabled { background: #57504a; color: #d5cdc4; cursor: default; }
-  dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; font-size: 14px; } dt { font-weight: 600; } dd { margin: 0; opacity: .86; }
-  a { color: #f3c48f; } #beat, #note { font-size: 13px; opacity: .75; margin: 12px 0 0; min-height: 1em; }
+  #panel { position: fixed; inset: 0; display: grid; grid-template: auto 1fr auto / minmax(250px, 320px) 1fr minmax(250px, 320px); grid-template-areas: "make title strange" "make . strange" "make in strange"; column-gap: 20px; padding: 24px 28px; box-sizing: border-box; pointer-events: none; }
+  #panel.off { display: none; } #panel > * { pointer-events: auto; }
+  h1 { grid-area: title; justify-self: center; font-size: 30px; font-weight: 500; margin: 0; text-shadow: 0 1px 14px #04050a; pointer-events: none; }
+  .side { display: flex; flex-direction: column; justify-content: center; gap: 2px; overflow: auto; scrollbar-width: thin; scrollbar-color: #4a443e transparent; } #make { grid-area: make; } #strange { grid-area: strange; }
+  .side::before, .side::after { content: ""; margin: auto 0; }
+  h2 { font-size: 17px; font-weight: 600; margin: 0 0 6px 10px; }
+  .how { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 9px; padding: 5px 10px; color: inherit; font: inherit; cursor: pointer; text-shadow: 0 0 10px #04050a, 0 0 3px #04050a; }
+  .how b { display: block; font-weight: 600; } .how span { display: block; font-size: 13.5px; line-height: 1.35; color: var(--dim); }
+  .how:hover { background: rgba(243, 196, 143, .09); } .how[aria-current] { background: rgba(243, 196, 143, .13); } .how[aria-current] b { color: var(--amber); } .how[aria-current] span { color: var(--ink); }
+  .in { grid-area: in; justify-self: center; width: min(620px, 100%); display: grid; gap: 11px; justify-items: center; }
+  #looks { display: flex; flex-wrap: wrap; justify-content: center; gap: 1px; } #looks button { width: 50px; padding: 4px 0 5px; background: none; border: 1.5px solid transparent; border-radius: 11px; color: var(--dim); font: 500 12px/1.2 inherit; font-family: inherit; cursor: pointer; display: grid; justify-items: center; gap: 3px; }
+  #looks img { width: 42px; height: 42px; object-fit: contain; } #looks button:hover { color: var(--ink); background: rgba(243, 196, 143, .08); } #looks [aria-checked="true"] { border-color: var(--amber); color: var(--ink); background: rgba(12, 13, 22, .6); }
+  #back { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); font: inherit; font-weight: 600; background: rgba(6, 8, 16, .75); color: var(--amber); border: 1px solid rgba(243, 196, 143, .4); border-radius: 11px; padding: 11px 18px; cursor: pointer; } #back[hidden] { display: none; }
+  #modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; width: 100%; } #modes button { font: inherit; text-align: left; color: var(--ink); background: rgba(12, 13, 22, .62); border: 1.5px solid rgba(243, 196, 143, .22); border-radius: 11px; padding: 6px 9px; cursor: pointer; } #modes b { display: block; font-weight: 600; font-size: 14.5px; line-height: 1.2; } #modes span { font-size: 12.5px; color: var(--dim); } #modes [aria-checked="true"] { border-color: var(--amber); } #modes button:hover { background: rgba(243, 196, 143, .10); } #rules { max-width: 56ch; font-size: 14px; }
+  #same { display: flex; gap: 10px; align-items: flex-start; width: 100%; font-size: 14px; line-height: 1.4; cursor: pointer; text-align: left; } #same[hidden] { display: none; } #same input { width: 24px; height: 24px; margin: 0; flex: none; accent-color: #f3c48f; } #same b { font-weight: 600; margin-right: 4px; }
+  #code { width: 100%; text-align: center; font-size: 14px; } #slots { display: flex; justify-content: center; gap: 8px; margin: 6px 0; align-items: center; min-height: 40px; } #slots span { width: 38px; height: 38px; border-radius: 9px; border: 1px dashed rgba(243, 196, 143, .4); display: grid; place-items: center; } #slots svg { width: 27px; } #signs { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; } #signs button { padding: 0; aspect-ratio: 1; display: grid; place-items: center; background: rgba(12, 13, 22, .62); border: 1px solid rgba(243, 196, 143, .22); border-radius: 9px; cursor: pointer; } #signs button:hover { border-color: var(--amber); } #signs svg { width: 64%; } #slots button { font: inherit; background: none; border: 0; color: var(--amber); cursor: pointer; } #hall { min-height: 1.3em; }
+  .go { display: flex; gap: 10px; width: min(420px, 100%); } .go button { flex: 1; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; border-radius: 11px; padding: 13px 16px; background: var(--amber); color: #1a120a; border: 1.5px solid transparent; } .go button:hover:not(:disabled) { background: #ffdab0; } .go button:disabled { background: #46403b; color: #cfc7be; cursor: default; }
+  .opts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; font-size: 14px; } .opts button { font: inherit; background: none; border: 0; padding: 4px 2px; color: var(--amber); cursor: pointer; text-decoration: underline; text-decoration-color: rgba(243, 196, 143, .35); text-underline-offset: 4px; } .opts button:disabled { color: var(--dim); text-decoration: none; cursor: default; }
+  a { color: var(--amber); text-underline-offset: 4px; text-decoration-color: rgba(243, 196, 143, .35); } p { margin: 0; text-align: center; text-shadow: 0 0 8px #04050a; } #beat:empty, #note:empty { display: none; } #beat, #note, #own { font-size: 13.5px; color: var(--dim); }
+  button:focus-visible, a:focus-visible { outline: 2px solid #fff3df; outline-offset: 2px; }
+  .nohead { display: none; max-width: 46ch; } html.flat .nohead { display: block; } html.flat .go { display: none; } @media (pointer: coarse) { .mouse { display: none; } }
+  /* narrow: the hands keep the top of the screen, and the rest scrolls up under them */
+  @media (max-width: 999px) {
+    h1 { order: 0; } .in { order: 1; } #make { order: 2; } #strange { order: 3; }
+    #panel { display: flex; flex-direction: column; gap: 26px; overflow: auto; pointer-events: auto; padding: 18px 18px 40px; } h1 { align-self: center; } .in { margin-top: 44vh; align-self: center; flex: none; } .side { overflow: visible; flex: none; background: rgba(4, 5, 10, .72); border-radius: 14px; padding: 14px 6px; } #modes { grid-template-columns: 1fr; } #signs { grid-template-columns: repeat(6, 1fr); } .side::before, .side::after { display: none; }
+  }
+  @media (min-width: 1000px) and (max-width: 1180px) { #panel { grid-template-columns: 252px 1fr 252px; column-gap: 12px; } #looks { gap: 1px; } #looks button { width: 47px; font-size: 11px; } #looks img { width: 36px; height: 36px; } .nohead { font-size: 13.5px; } .opts { font-size: 13px; } }
+  @media (min-width: 1000px) and (max-height: 680px) { .how span { font-size: 11.8px !important; line-height: 1.22 !important; } .how { padding: 1.5px 10px !important; } .in { gap: 8px; } }
+  @media (min-width: 1000px) and (max-height: 760px) { .how { padding: 3px 10px; } .how b { font-size: 14px; } .how span { font-size: 12.5px; line-height: 1.28; } h2 { margin-bottom: 2px; font-size: 16px; } #panel { padding: 14px 22px; } h1 { font-size: 26px; } }
 </style>
 <script type="importmap">{ "imports": { "three": "../vendor/three/build/three.module.js", "three/addons/": "../vendor/three/jsm/" } }</script>
 </head>
 <body>
 <div id="panel">
   <h1>Air Pinchers</h1>
-  <p class="nohead">Made for bare hands in a Quest headset: open this page in its browser. <span class="mouse">Here you can play a little with the mouse: click for asteroids, hold for an atom, right button for clouds.</span></p>
-  <div class="go"><button id="room">In your room</button><button id="space">In space</button></div>
-  <dl>
-    <dt>Two hands, pull</dt><dd>a blob of gas, as big as you pull it. Let go and it stays gas</dd>
-    <dt>Keep holding it</dt><dd>it cooks: a glowing world, then a sun, then a black hole</dd>
-    <dt>Or hold with one</dt><dd>other palm near: cooks it. Other fist near: cools it into seas and ice</dd>
-    <dt>Hold out your palm</dt><dd>a planet settles into it. Turn it with your fingers, throw it, or crush it</dd>
-    <dt>Quick pinch</dt><dd>asteroids: scatter them round a world</dd>
-    <dt>Pinch and hold</dt><dd>one hand: an atom. Longer for more arms</dd>
-    <dt>Bring atoms together</dt><dd>they join, become a cell, and the cell gives a world life</dd>
-    <dt>Fist, then open</dt><dd>a cloud. It colours the sky, or a world</dd>
-    <dt>Chop a world</dt><dd>through the middle: it opens. At its edge: a ring</dd>
-    <dt>Sweep a hand</dt><dd>stirs the whole sky</dd>
-  </dl>
-  <p class="shelf"><b>Turn your left palm to your face</b> for a shelf of things to take. Rest a finger on one to see how it is made. The small hand changes how yours look.</p>
-  <details><summary>Stranger things</summary><dl>
-    <dt>Wormhole</dt><dd>take a black hole in both hands and pull it in two. Reach in, or throw something through</dd>
-    <dt>Pulsar</dt><dd>hold a fist near a sun until it dies, then flick it</dd>
-    <dt>Pocket universe</dt><dd>make a ring with both thumbs and forefingers, then draw your hands apart. Flick it to burst it</dd>
-    <dt>Ripples in space</dt><dd>bring two black holes together</dd>
-    <dt>Flat world</dt><dd>press one into a wall, or between your palms. Pinch it to peel it off</dd>
-    <dt>Undecided world</dt><dd>five atoms: a ring with a tail. Then look away</dd>
-    <dt>Borrowed size</dt><dd>fit something far away between finger and thumb, and pinch</dd>
-    <dt>Something unseen</dt><dd>is out there. Asteroids know where</dd>
-  </dl></details>
-  <button id="ear" class="ear">Listen to music in the room</button>
-  <p id="beat"></p><p id="note"><a href="../party/">Play games together</a> · <a href="../../">matt virgona</a> · <a href="../CREDITS.txt">Credits</a></p>
+  <section class="side" id="make"><h2>Making worlds</h2></section>
+  <div class="in">
+    <div id="looks" role="radiogroup" aria-label="How your hands look"></div>
+    <p id="own" hidden>Your own hands show in your room. In space they stay as they were.</p>
+    <div id="modes" role="radiogroup" aria-label="What to play"><button type="button" role="radio" data-mode="free"><b>Free play</b><span>Make what you like</span></button><button type="button" role="radio" data-mode="share"><b>Same world</b><span>Be there together</span></button><button type="button" role="radio" data-mode="battle"><b>Keepers</b><span>Against others</span></button><button type="button" role="radio" data-mode="together"><b>Keepers, allied</b><span>Against space</span></button></div>
+    <p id="rules" hidden></p>
+    <label id="same" hidden><input type="checkbox" id="sameroom" checked><span><b>Same room</b> Inside, point both forefingers and touch tips with somebody, and keep still for a second. Everybody does this once, and then it begins: you see each other where you really are. Two marks on the floor, touched by everybody, work too.</span></label>
+    <div id="code" hidden><p>Playing with others? Touch the four signs on their laptop. Or go straight in.</p><div id="slots" aria-live="polite"></div><div id="signs"></div><p id="hall" aria-live="polite"></p></div>
+    <div class="go"><button id="room">In your room</button><button id="space">In space</button></div>
+    <p class="nohead">Made for bare hands in a Quest headset. Here, choose Keepers to watch it being played<span class="mouse">, or click in the sky for asteroids</span>.</p>
+    <div class="opts"><button id="sound" type="button" aria-pressed="false">Sound effects off</button><button id="ear" type="button">Listen to music in the room</button><a href="../party/">Host a party</a><a href="../play/">Games</a><a href="../../">matt virgona</a><a href="../CREDITS.txt">Credits</a></div>
+    <p id="version" style="font-size:13.5px;color:var(--dim)"></p><p id="beat"></p><p id="note"></p>
+  </div>
+  <section class="side" id="strange"><h2>Stranger things</h2></section>
 </div>
-<script type="module" src="./main.js?v=17"></script>
+<button id="back" hidden>Stop watching</button>
+<script type="module" src="./main.js?v=37"></script>
 </body>
 </html>

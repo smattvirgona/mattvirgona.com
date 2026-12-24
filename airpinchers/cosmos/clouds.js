@@ -1,7 +1,7 @@
 // Gas you can touch: soft clouds, lit by whatever shines near them. Hands push them about. Sent far
 // enough they join the sky and colour it; near a world, they are drawn in and become its air.
 import * as THREE from 'three';
-import { LIGHTS, NL } from './worlds.js?v=7';
+import { LIGHTS, NL } from './worlds.js?v=11';
 
 export function createClouds(parent, L, { vol }, MAX = 84) {
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const mk = () => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); a.setUsage(THREE.DynamicDrawUsage); return a; }, aP = mk(), aC = mk(), aD = mk(); g.setAttribute('aP', aP); g.setAttribute('aC', aC); g.setAttribute('aD', aD); g.instanceCount = 0;

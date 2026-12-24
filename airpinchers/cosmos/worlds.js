@@ -1,7 +1,7 @@
 // How worlds look. Each is one flat card facing the eye on which a true sphere is worked out for every
 // pixel: no polygons, right for each eye, with its air, its ring and the shadows they throw on each other.
 import * as THREE from 'three';
-import { isGas, R } from './sim.js?v=7';
+import { isGas, R } from './sim.js?v=9';
 import { FLUID } from './fluid.js?v=3';
 
 // noise that fills space and repeats without a seam. r: soft lumps · g: ridges · b: craters · a: cracks
@@ -176,7 +176,7 @@ const FRAG = /* glsl */ `
 
 export const LIFE = { lift: '#ffb84a', echo: '#4fdcff', twin: '#a070ff', fold: '#ff6fa8', maybe: '#d8ffe0' };
 const lifeC = Object.fromEntries(Object.entries(LIFE).map(([k, v]) => [k, new THREE.Color().setStyle(v, THREE.LinearSRGBColorSpace)]));
-export function createWorlds(parent, L, { vol, noise, milk, fluid }, MAX = 30) {
+export function createWorlds(parent, L, { vol, noise, milk, fluid }, MAX = 46) {
   const geo = new THREE.PlaneGeometry(2, 2), slots = [], c1 = new THREE.Color();
   for (let i = 0; i < MAX; i++) {
     const U = { ...L, ...milk, ...fluid.U, uCut: { value: new THREE.Vector4(0, 1, 0, 0) }, uCore: { value: new THREE.Color(1, 0.7, 0.4) }, uLifeC: { value: new THREE.Color() }, uAlive: { value: 0 }, uRaw: { value: 0 }, uF: { value: Array.from({ length: 10 }, () => new THREE.Vector4()) }, uFn: { value: 0 }, uFlat: { value: new THREE.Vector4(0, 0, 1, 0) }, uSlow: { value: 0 }, uInv: { value: 0 }, uOld: { value: 0 }, uChill: { value: 0 }, uFold: { value: 0 }, uVol: { value: vol }, uNoise: { value: noise }, uC: { value: new THREE.Vector3() }, uAx: { value: new THREE.Vector3(0, 1, 0) }, uX: { value: new THREE.Vector3(1, 0, 0) }, uSq: { value: new THREE.Vector3(0, 1, 0) }, uSeed: { value: new THREE.Vector3() }, uSun: { value: new THREE.Color() }, uMate: { value: Array.from({ length: 3 }, () => new THREE.Vector4()) }, uShock: { value: new THREE.Vector4() }, uRing: { value: new THREE.Vector4() }, uRingC: { value: new THREE.Vector4() }, uRn: { value: new THREE.Vector3(0, 1, 0) }, uRd: { value: new THREE.Vector3(1, 0, 0) }, uM: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uMh: { value: new Array(6).fill(0) }, uCard: { value: 1 } };
@@ -186,6 +186,10 @@ export function createWorlds(parent, L, { vol, noise, milk, fluid }, MAX = 30) {
       vertexShader: /* glsl */ `uniform vec3 uC; uniform vec4 uFlat; uniform float uCard, uR; varying vec3 vW; void main() { vec3 f = cameraPosition - uC; float d = length(f); f /= d; if (uFlat.w > 0.001) f = uFlat.xyz; vec3 r = normalize(cross(abs(f.y) > 0.98 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0), f)), u = cross(f, r); float s = uCard / sqrt(max(0.05, 1.0 - uR * uR * 1.8 / (d * d))); vW = uC + (r * position.x + u * position.y) * s; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`, fragmentShader: FRAG });
     const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 30; parent.add(mesh); slots.push({ mesh, U });
   }
+  // The cards are flat and leave no depth behind, so whatever is drawn after them (sparks, jets, the far side of a
+  // wormhole) would show through a planet. An unseen ball the size of each world, drawn straight after, stands in the way
+  // one lot for the worlds behind a black hole and one for those in front of it, each straight after its own
+  const bodies = [30.4, 32.4].map((order) => { const b = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 4), new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true }), MAX); b.frustumCulled = false; b.renderOrder = order; b.instanceMatrix.setUsage(THREE.DynamicDrawUsage); b.count = 0; parent.add(b); return b; }); const bm = new THREE.Matrix4();
   const V = new THREE.Vector3(), Z = new THREE.Vector3(), q = new THREE.Quaternion();
   const looks = new Map();
   const look = (w) => {        // each world's own colours, from its hue; gas and rock read them differently
@@ -224,7 +228,8 @@ export function createWorlds(parent, L, { vol, noise, milk, fluid }, MAX = 30) {
       if (w.cut) card = Math.max(card, w.r * (1.1 + w.cut.k * 1.0)); if (w.flat) card = Math.max(card, w.r * 2.7); U.uCard.value = card * Math.max(1, w.squash);
     });
     // what is in front of a black hole is drawn after it, what is behind before it
-    const hl = S.worlds.filter((w) => w.star === 3); if (hl.length && eye) for (const s of slots) if (s.mesh.visible) { let over = false; for (const h of hl) { const a = Math.hypot(...h.p.map((x, k) => x - eye[k])), b = Math.hypot(s.mesh.position.x - eye[0], s.mesh.position.y - eye[1], s.mesh.position.z - eye[2]); if (b < a) over = true; } s.mesh.renderOrder = over ? 32 : 30; }
+    const hl = (S.guests?.length ? S.worlds.concat(S.guests) : S.worlds).filter((w) => w.star === 3); if (!hl.length) for (const s of slots) s.mesh.renderOrder = 30; if (hl.length && eye) for (const s of slots) if (s.mesh.visible) { let over = false; for (const h of hl) { const a = Math.hypot(...h.p.map((x, k) => x - eye[k])), b = Math.hypot(s.mesh.position.x - eye[0], s.mesh.position.y - eye[1], s.mesh.position.z - eye[2]); if (b < a) over = true; } s.mesh.renderOrder = over ? 32 : 30; }
+    const n = [0, 0]; all.forEach(([w, wp, fade], i) => { const m = slots[i]?.mesh; if (!m?.visible || fade !== 1 || w.star === 3 || w.raw || w.cut || w.flat || w.persp || w.shard > 0) return; const k = m.renderOrder > 31 ? 1 : 0, r = w.r * 0.985 * Math.min(1, w.squash); bodies[k].setMatrixAt(n[k]++, bm.makeScale(r, r, r).setPosition(wp[0], wp[1], wp[2])); }); bodies.forEach((b, k) => { b.count = n[k]; b.visible = n[k] > 0; if (n[k]) b.instanceMatrix.needsUpdate = true; });
     if (looks.size > 60) for (const id of looks.keys()) if (id > 0 && !S.worlds.some((w) => w.id === id)) looks.delete(id);
   };
   return W;
@@ -246,6 +251,8 @@ export function createRubble(parent, L, { vol }, MAX = 96) {
     for (const w of S.worlds) { if (n >= MAX || !(w.shard > 0)) continue; const k = w.shard > 0.3 ? 1 : w.shard / 0.3; aP.array.set([w.p[0], w.p[1], w.p[2], w.r * (0.82 + 0.33 * k)], n * 4); aD.array.set([w.seed, w.hue, w.molten, 1], n * 4); n++; } geo.instanceCount = n; aP.needsUpdate = aD.needsUpdate = true; } };
 }
 
+// the shells of the stranger explosions have colours of their own: clean and pale, gold, violet
+const SHELL = { ia: [[0.10, 0.22, 0.50], [0.24, 0.32, 0.46], [0.18, 0.26, 0.36]], kilo: [[0.72, 0.40, 0.07], [0.68, 0.14, 0.08], [0.72, 0.54, 0.22]], gamma: [[0.13, 0.11, 0.36], [0.34, 0.13, 0.08], [0.20, 0.24, 0.34]], turn: [[0.24, 0.15, 0.52], [0.10, 0.28, 0.50], [0.36, 0.30, 0.44]] };
 // what a supernova throws out: a thin torn shell of gas, seen edge-bright from outside, and from within once it has gone past you
 export function createShells(parent, { vol }, MAX = 2) {
   const geo = new THREE.SphereGeometry(1, 40, 24), out = [];
@@ -262,7 +269,7 @@ export function createShells(parent, { vol }, MAX = 2) {
     m.frustumCulled = false; m.visible = false; m.renderOrder = 26; parent.add(m); out.push({ m, U });
   }
   const hs = (h, s, l, o) => o.setHSL(((h % 1) + 1) % 1, s, l, THREE.LinearSRGBColorSpace);
-  return { step(S, shell, stage) { out.forEach((o, i) => { const n = S.novas[S.novas.length - 1 - i]; o.m.visible = !!n; if (!n) return; const U = o.U; U.uC.value.set(...n.p).applyMatrix4(stage.matrixWorld); U.uR.value = shell(n); U.uAge.value = n.t; U.uSeed.value = (n.hue * 7.3) % 3; U.uK.value = Math.min(1, n.t * 3) * Math.min(1, Math.max(0, (24 - n.t) / 13)); const h = ((n.hue % 1) + 1) % 1; hs(0.50 + 0.16 * h, 0.75, 0.48, U.uA.value); hs(0.80 + 0.17 * h, 0.70, 0.55, U.uB.value); hs(0.015 + 0.08 * h, 0.80, 0.55, U.uD.value); }); } };
+  return { step(S, shell, stage) { out.forEach((o, i) => { const n = S.novas[S.novas.length - 1 - i]; o.m.visible = !!n && n.kind !== 'holes'; if (!o.m.visible) return; const U = o.U; U.uC.value.set(...n.p).applyMatrix4(stage.matrixWorld); U.uR.value = shell(n); U.uAge.value = n.t; U.uSeed.value = (n.hue * 7.3) % 3; U.uK.value = Math.min(1, n.t * 3) * Math.min(1, Math.max(0, (24 - n.t) / 13)); const h = ((n.hue % 1) + 1) % 1; hs(0.50 + 0.16 * h, 0.75, 0.48, U.uA.value); hs(0.80 + 0.17 * h, 0.70, 0.55, U.uB.value); hs(0.015 + 0.08 * h, 0.80, 0.55, U.uD.value); const T = SHELL[n.kind]; if (T) [U.uA, U.uB, U.uD].forEach((u, k) => u.value.setRGB(...T[k])); }); } };
 }
 
 // the light that escapes from a cut world, as a thin fan standing in the air

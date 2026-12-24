@@ -32,7 +32,7 @@ function status(m) {
 function people(m) {
   const n = m.players.length, look = m.looking.length, key = JSON.stringify([m.players, m.host, look]);
   if (key !== shown) {
-    shown = key; $('seats').replaceChildren(...[0, 1, 2, 3].map((i) => { const li = document.createElement('li'), dot = document.createElement('i'); li.style.setProperty('--c', COLORS[i]); if (i < n) li.className = 'in'; li.append(dot, i < n ? `Player ${i + 1}` : 'Free'); return li; }));
+    shown = key; $('seats').replaceChildren(...Array.from({ length: Math.max(4, n) }, (_, i) => i).map((i) => { const li = document.createElement('li'), dot = document.createElement('i'); li.style.setProperty('--c', COLORS[i % 4]); if (i < n) li.className = 'in'; li.append(dot, i < n ? `Player ${i + 1}` : 'Free'); return li; }));
     $('who').textContent = n ? (look ? `${look} more with the page open, not yet in.` : '') : look ? `Nobody is in yet. ${look} ${look === 1 ? 'has' : 'have'} the page open.` : 'Nobody is in yet.';
     for (const b of $('games').children) b.disabled = !n;
   }

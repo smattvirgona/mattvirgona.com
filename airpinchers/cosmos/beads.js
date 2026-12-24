@@ -1,6 +1,6 @@
 // How atoms, bonds, molecules and cells look: soft drops of light, a skin that closes round them.
 import * as THREE from 'three';
-import { LIFE } from './worlds.js?v=7';
+import { LIFE } from './worlds.js?v=11';
 import { ATOM_R } from './chem.js?v=3';
 
 const C = (h) => new THREE.Color().setStyle(h, THREE.LinearSRGBColorSpace), VAL = ['#ffe0a0', '#8fdcff', '#b79cff', '#ff9cc0'].map(C), kind = Object.fromEntries(Object.entries(LIFE).map(([k, v]) => [k, C(v)])), white = new THREE.Color(1, 1, 1);

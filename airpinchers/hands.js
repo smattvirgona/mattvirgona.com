@@ -1,7 +1,7 @@
 // Hands: the standard WebXR hand model (hands/*.glb, MIT) bent by the tracked joints,
 // in a few looks. 'real' cuts a hand-shaped hole so the headset's cameras show your own. The novelty hands
 // (monkey, skeleton and so on) are in handskins.js.
-import { createSkins, NOVELTY } from './handskins.js?v=1';
+import { createSkins, NOVELTY } from './handskins.js?v=2';
 const PLAIN = ['stars', 'glass', 'outline', 'real'];
 export const HAND_STYLES = [...PLAIN, ...NOVELTY];
 // what can be chosen where: your own hands only show where the cameras do
@@ -175,6 +175,8 @@ export function createHands(ctx) {
   }
   api.setStyle = (s) => { if (!HAND_STYLES.includes(s)) return; api.style = s; dress('left'); dress('right'); };
   api.nextStyle = () => { api.setStyle(HAND_STYLES[(HAND_STYLES.indexOf(api.style) + 1) % HAND_STYLES.length]); return api.style; };
+  // chosen before going in, for both places. your own hands can only be for the room
+  api.choose = (k) => { for (const place of ['room', 'space']) if (LOOKS[place].includes(k)) try { localStorage.setItem(`airpinchers.hands.${place}`, k); } catch { /* private window */ } api.setStyle(k); };
   // the look chosen for this place ('room' or 'space'), remembered; next: move on to the one after it
   api.wear = (place, next = false) => {
     const list = LOOKS[place], key = `airpinchers.hands.${place}`; let k = null; try { k = localStorage.getItem(key); } catch { /* private window */ }
@@ -266,6 +268,11 @@ export function createHands(ctx) {
       grip.lerp(tmp, 1 - p.pinch).applyMatrix4(root);
       root.premultiply(r1.makeTranslation(p.at.x - grip.x, p.at.y - grip.y, p.at.z - grip.z));
       for (const k in h.bones) { r1.multiplyMatrices(root, M[k]); h.bones[k].position.setFromMatrixPosition(r1); h.bones[k].quaternion.setFromRotationMatrix(r1); }
+      // the curls alone leave finger and thumb a little apart: the last joints of each are brought together
+      if (p.pinch > 0.4) {
+        const T = h.bones['thumb-tip'].position, I = h.bones['index-finger-tip'].position, gap = T.distanceTo(I), near = Math.max(0, gap - 0.013) / 2 / (gap || 1) * THREE.MathUtils.smoothstep(p.pinch, 0.4, 1); tmp.subVectors(I, T).multiplyScalar(near);
+        for (const [k, w] of [['thumb-tip', 1], ['thumb-phalanx-distal', 0.62], ['thumb-phalanx-proximal', 0.18], ['index-finger-tip', -1], ['index-finger-phalanx-distal', -0.66], ['index-finger-phalanx-intermediate', -0.28]]) h.bones[k].position.addScaledVector(tmp, w);
+      }
     };
     return h;
   }))).then(([left, right]) => ({ left, right }));

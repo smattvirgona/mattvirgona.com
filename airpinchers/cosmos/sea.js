@@ -1,7 +1,7 @@
 // The lake. In space it runs to the horizon; in your room it is your floor. It mirrors the liquid sky.
 // Its light comes from below: a slow glow far down, where MilkDrop is the weather.
 import * as THREE from 'three';
-import { LIGHTS, NL } from './worlds.js?v=7';
+import { LIGHTS, NL } from './worlds.js?v=11';
 import { FLUID } from './fluid.js?v=3';
 
 const OVER = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor };

@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { createHands } from '../hands.js?v=13';
-import { createWorld, GAMES } from './sim.js?v=3';
-import { createMusic } from './music.js?v=7';
+import { createHands } from '../hands.js?v=15';
+import { createWorld, GAMES } from './sim.js?v=6';
+import { createMusic } from './music.js?v=10';
 import { createHole, noiseTexture } from './hole.js?v=3';
 import { createStreaks, createTrails, createLumps, createSky } from './light.js?v=4';
 import { createGestures } from './gestures.js?v=2';
 import { createNet } from './net.js?v=4';
+import { createSounds } from '../sounds.js?v=1';
+import { createLabel } from './label.js?v=1';
 import { createBot } from './bot.js?v=2';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), clamp = THREE.MathUtils.clamp, C = (h) => new THREE.Color().setStyle(h, THREE.LinearSRGBColorSpace);
@@ -33,10 +35,10 @@ const noise = noiseTexture(), sky = createSky(scene, renderer, noise);
 const hole = createHole({ noise, sky: sky.U, bare: true }); stage.add(hole.mesh);
 const mini = createHole({ noise, sky: sky.U, scale: 0.085 }); mini.mesh.renderOrder = 18; mini.mesh.visible = false; stage.add(mini.mesh);
 const U = { uHole: { value: new THREE.Vector3() }, uTime: { value: 0 }, uNoise: { value: noise }, uKick: { value: 0 } }; sky.lens(U.uHole, hole.U.uTab);
-const streaks = createStreaks(stage, U), trails = createTrails(stage, U), lumps = createLumps(stage, U, 72);
+const streaks = createStreaks(stage, U), trails = createTrails(stage, U), lumps = createLumps(stage, U, 96);
 const music = createMusic(), W = createWorld((Math.random() * 1e9) | 0); let ME = 'me'; W.join(ME);
 const net = createNet({ W, music, me: ME, onMe: (id) => { ME = id; }, onEvent: (e) => happened(e), onSeat: (lost) => sit(lost), onAlign: lineUp, onMove: (d) => { stage.position.add(new THREE.Vector3(...d).applyQuaternion(stage.quaternion)); stage.updateMatrixWorld(true); } });
-music.connect(); if (music.online) import('./code.js?v=1').then((m) => m.askCode(music, net));
+music.fx = createSounds({ ear: () => [headS, [-headS[0], 0, -headS[2]]], on: true }); music.connect(); if (music.online) import('./code.js?v=3').then((m) => m.askCode(music, net));
 const bot = Q.has('bot') ? createBot(W) : null;
 let pal = PALETTES[0], look = { hot: pal.hot.clone(), mid: pal.mid.clone(), cool: pal.cool.clone() };
 const tone = (i) => pal.tones[(i || 0) % 4];
@@ -99,6 +101,7 @@ const mouse = { x: 0, y: -0.2, down: false, fist: false, on: false };
 renderer.domElement.addEventListener('pointermove', (e) => { mouse.on = true; mouse.x = e.clientX / innerWidth * 2 - 1; mouse.y = 1 - e.clientY / innerHeight * 2; });
 renderer.domElement.addEventListener('pointerdown', (e) => { music.wake(); if (e.button === 2) mouse.fist = true; else mouse.down = true; });
 addEventListener('pointerup', () => { mouse.down = mouse.fist = false; }); renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+navigator.xr?.isSessionSupported?.('immersive-vr').then((ok) => document.documentElement.classList.toggle('flat', !ok)).catch(() => {}); if (!navigator.xr) document.documentElement.classList.add('flat');
 for (const b of document.querySelectorAll('[data-game]')) b.onclick = () => { music.wake(); net.start(b.dataset.game); };
 addEventListener('keydown', (e) => { const g = { 1: 'feed', 2: 'rally', 3: 'slice', 0: 'lobby' }[e.key]; if (g) { music.wake(); net.start(g); } if (e.key === 'v') setSpace(space ? 0 : 1); if (e.key === 'h') $('panel').classList.toggle('off'); });
 
@@ -127,6 +130,9 @@ function readHands(frame, dt) {
 const unitTo = (p) => { const l = Math.hypot(...p) || 1; return p.map((x) => -x / l); };
 
 // ---- choosing a game: things to touch, not words ---------------------------------------------
+const names = createLabel(stage);
+// what each bubble is, said when a finger comes near it
+const SAY = { feed: () => ['Feed', 'Throw light into the black hole'], rally: () => ['Rally', 'Keep the comet flying'], slice: () => ['Slice', 'Cut the light on the beat'], space: () => (space ? ['Your room', 'Play where you are'] : ['Space', 'Leave the room']) };
 const ICONS = [...GAMES, 'space']; const menu = { show: 0, hold: 0, at: ICONS.map(() => [0, 0, 0]), near: ICONS.map(() => 0), cool: 1, palm: 0 };
 function menus(dt, t) {
   const S = W.state, L = gest.hands.left, lobby = S.game === 'lobby', { f, r } = W.facing(ME);
@@ -134,14 +140,15 @@ function menus(dt, t) {
   menu.palm = up ? menu.palm + dt : Math.max(0, menu.palm - dt * 3); if (menu.palm > 1.2) menu.palm = 1.2;
   const on = lobby || menu.palm > 0.7; menu.show += ((on ? 1 : 0) - menu.show) * (1 - Math.exp(-dt * 7)); menu.cool = net.touching ? Math.max(menu.cool, 0.6) : menu.cool - dt;
   mini.mesh.visible = menu.show > 0.03; if (menu.show < 0.03) return;
+  let close = null, cd = lobby ? 0.085 : 0.055;
   ICONS.forEach((name, i) => {
-    const x = (i - 1.5) * (lobby ? 0.135 : 0.082), k = lobby ? 1 : 0.62;
+    const x = (i - (ICONS.length - 1) / 2) * (lobby ? 0.135 : 0.082), k = lobby ? 1 : 0.62;
     const goal = lobby ? W.place(ME, x, -0.22 + Math.sin(t * 0.9 + i) * 0.006, 0.50 - x * x * 0.8) : L ? [L.p[0] + r[0] * x, L.p[1] + 0.12, L.p[2] + r[2] * x] : menu.at[i];
     const a = menu.at[i]; if (menu.show < 0.1) a.splice(0, 3, ...goal); else for (let q = 0; q < 3; q++) a[q] += (goal[q] - a[q]) * (1 - Math.exp(-dt * 10));
-    let touch = false;
-    for (const s of ['left', 'right']) { const h = gest.hands[s]; if (!h || (!lobby && s === 'left')) continue; if (Math.min(Math.hypot(...h.tip.map((v, q) => v - a[q])), Math.hypot(...h.pinchAt.map((v, q) => v - a[q]))) < 0.045 * (k + 0.2)) touch = true; }
+    let touch = false, pinched = false;
+    for (const s of ['left', 'right']) { const h = gest.hands[s]; if (!h || (!lobby && s === 'left')) continue; const d = Math.min(Math.hypot(...h.tip.map((v, q) => v - a[q])), Math.hypot(...h.pinchAt.map((v, q) => v - a[q]))); if (d < cd && menu.show > 0.7) { cd = d; close = [name, a]; } if (d < 0.045 * (k + 0.2)) { touch = true; if (h.pinch) pinched = true; } }
     menu.near[i] = touch && menu.cool <= 0 && menu.show > 0.7 ? menu.near[i] + dt : Math.max(0, menu.near[i] - dt * 4);
-    const n = clamp(menu.near[i] / 0.22, 0, 1), sz = k * menu.show * (1 + n * 0.25), c = pal.tones[i];
+    if (pinched && menu.cool <= 0) menu.near[i] = 1; const n = clamp(menu.near[i] / 0.75, 0, 1), sz = k * menu.show * (1 + n * 0.25), c = pal.tones[i % 4];
     lumps.add(a, 0.040 * sz, c, { look: 4, heat: 0.2 + n, seed: i * 0.2, alpha: menu.show });
     if (name === 'feed') { mini.mesh.position.set(...a); mini.mesh.scale.setScalar(1); mini.U.uRs.value = 0.0033 * sz; mini.U.uSize.value = 0.05 * sz; mini.U.uFade.value = menu.show; }
     if (name === 'rally') { const p = [a[0] + Math.cos(t * 3.1) * 0.021 * sz * r[0], a[1] + Math.sin(t * 3.1) * 0.021 * sz, a[2] + Math.cos(t * 3.1) * 0.021 * sz * r[2]]; lumps.add(p, 0.0062 * sz, c, { look: 1, heat: 0.8 }); if (lobby) trails.push('icon', p, 0.004, c, 0.9); }
@@ -149,6 +156,7 @@ function menus(dt, t) {
     if (name === 'space') for (let s = 0; s < 5; s++) { const q = s * 2.4 + t * 0.2, rr = space ? 0.010 : 0.022; lumps.add([a[0] + Math.cos(q) * rr * r[0] * sz, a[1] + Math.sin(q * 1.3) * rr * sz, a[2] + Math.cos(q) * rr * r[2] * sz], 0.0022 * sz, pal.hot, { look: 1, heat: 0.4 }); }
     if (n >= 1) { menu.near[i] = 0; menu.cool = 1.2; if (name === 'space') { setSpace(space ? 0 : 1); music.play('grab'); } else { menu.palm = 0; net.start(name); } music.tell('play_pick', { name, by: lobby ? 'lobby' : 'palm' }); }
   });
+  if (close) names.say(...SAY[close[0]](), [close[1][0], close[1][1] + (lobby ? 0.078 : 0.055), close[1][2]]);
 }
 
 // ---- numbers, only for the score -------------------------------------------------------------
@@ -259,10 +267,11 @@ function frame(ms, xr) {
     for (const s of ['left', 'right']) { const q = p.hands[s]; if (q) { const w = at(q); if (!real) lumps.add(w, 0.03, c, { look: 0, heat: 0.4, seed: 0.5 }); trails.push(p.id + s, w, real ? 0.006 : 0.014, c, 0.4); } }
   }
   for (const s of ['left', 'right']) { const q = gest.hands[s]; if (!q) continue; const v = Math.hypot(...q.v), c = tone(S.players[ME].tone); if (v > 0.7 && !q.pinch) trails.push('tip' + s, q.tip, 0.005 + Math.min(0.009, v * 0.003), c, 0.30); if (!session && !testHands) lumps.add(q.p, 0.012, c, { look: 1, heat: q.pinch ? 1 : 0.2 }); }
-  menus(dt, t); lumps.end(); trails.step(dt);
+  menus(dt, t); names.step(dt, head);
+  lumps.end(); trails.step(dt);
 
   // the score, small, over the hole; large when a game ends
-  shown.keep -= dt; const live = S.phase === 'play' && (S.game === 'rally' || S.game === 'slice') && S.hits > 0; if (live && shown.keep <= 0) { const was = shown.n; digits(scores(false)); if (shown.n !== was) shown.pop = 1; }
+  shown.keep -= dt; const live = S.phase === 'play' && ((S.game === 'rally' || S.game === 'slice') && S.hits > 0); if (live && shown.keep <= 0) { const was = shown.n; digits(scores(false)); if (shown.n !== was) shown.pop = 1; }
   shown.pop *= Math.exp(-dt * 6); const big = shown.keep > 0 && S.phase === 'bloom'; shown.a += ((big ? 1 : live ? 0.5 + 0.4 * shown.pop : 0) - shown.a) * (1 - Math.exp(-dt * 4)); num.material.uniforms.a.value = shown.a;
   num.visible = shown.a > 0.01; num.position.set(0, big ? 0.40 : 0.30, 0); num.scale.setScalar((big ? 2.1 : 0.8) * (1 + shown.pop * 0.12)); num.lookAt(head);
 

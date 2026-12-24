@@ -1,0 +1,41 @@
+// Plays the sounds of tools/sounds.py: placed where the thing happened, darker and later the further off it is, never
+// twice quite the same. Before a great explosion everything is drawn away to silence, and only the explosion ends it.
+const KEY = 'airpinchers.sound', clamp = (x, a, b) => Math.min(b, Math.max(a, x)), rnd = (a, b) => a + (b - a) * Math.random();
+const FILES = ['bed', 'pull', 'ignite', 'hold', 'throw', 'hit', 'grind', 'shatter', 'life', 'atom', 'swell', 'fall', 'nova', 'pale', 'gold', 'beams', 'merge', 'spiral', 'hole', 'swallow', 'tear', 'coming', 'water', 'blade', 'air', 'flare', 'won', 'lost'];
+const size = (e) => clamp((e.r || 0.04) / 0.12, 0.15, 1.4);
+
+// what is heard for what happens: [file, loudness, speed, and more]. big: heard through the silence and from anywhere
+const SAY = {
+  make: () => ['pull', 0.42], condense: (e) => ['ignite', 0.30, 1.35], ignite: () => ['ignite', 0.95], kindle: () => ['pull', 0.5, 0.7], grab: (e) => ['hold', 0.40 + 0.3 * size(e), 1.25 - 0.4 * size(e)], throw: (e) => { const v = Math.hypot(...(e.v || [0, 0, 0])); return v > 0.45 ? ['throw', clamp(v * 0.35, 0.15, 0.75), 1.25 - 0.35 * size(e)] : null; }, taken: () => ['pull', 0.5, 1.1],
+  atom: () => ['atom', 0.34], arm: () => ['atom', 0.22, 1.2], bond: () => ['atom', 0.45, 0.8], cell: () => ['life', 0.35, 1.3], alive: () => ['life', 0.85], grew: () => ['life', 0.30, 1.45], escape: () => ['life', 0.3, 1.6], plant: () => ['life', 0.5, 1.15],
+  touch: (e) => ['grind', 0.45 + 0.4 * size(e), 1.15 - 0.3 * size(e)], merged: (e) => ['hit', 0.6, 0.75], meteor: () => ['hit', 0.16, 1.9], thud: () => ['hit', 0.5, 1.2], bounce: (e) => ['hit', 0.3 + 0.2 * size(e), 1.3], smash: () => ['hit', 0.85, 0.9], crack: () => ['grind', 0.5, 1.3], shatter: (e) => ['shatter', 0.6 + 0.4 * size(e), 1.2 - 0.3 * size(e)], break: () => ['shatter', 1, 0.8], torn: () => ['shatter', 0.5, 1.1], pebbles: () => ['hit', 0.14, 1.7],
+  strike: () => ['air', 0.6], slice: () => ['blade', 0.8], open: () => ['blade', 1, 0.75], close: () => ['hold', 0.6, 0.8], plunge: (e) => ['water', 0.45 + 0.5 * size(e), 1.25 - 0.4 * size(e)], skip: () => ['water', 0.3, 1.5], dip: () => ['water', 0.14, 1.4],
+  swallowed: () => ['swallow', 0.9], collapse: () => ['swallow', 1, 0.8], evaporate: () => ['flare', 0.5, 1.2], gate: () => ['tear', 0.9], gateshut: () => ['swallow', 0.5, 1.3], passed: () => ['throw', 0.7, 0.7], bubble: () => ['tear', 0.4, 1.3], pop: () => ['air', 0.8, 0.8], flat: () => ['hold', 0.9, 0.7], peeled: () => ['blade', 0.4, 0.9], dead: () => ['fall', 0.7, 0.7], decided: () => ['atom', 0.5, 0.6], plucked: () => ['pull', 0.5, 1.2], rewind: () => ['pull', 0.3, 0.6], darkfound: () => ['lost', 0.5, 0.8], flareup: (e) => ['flare', 0.45 + 0.5 * (e.k || 0), 1.15 - 0.3 * (e.k || 0)], clear: () => ['swallow', 0.4, 1.1],
+  swell: (e) => ['swell', 0.85, clamp(11.2 / Math.max(3, e.wait || 11), 0.9, 2.4), { skip: Math.max(0, 11.2 - (e.wait || 11) * 2.4) }], fall: () => ['fall', 1, 1, { big: 1 }], chirp: (e) => ['spiral', 1, 8 / (e.T || 8), { big: 1 }], ripple: () => null, evaporating: () => null, echo: () => ['nova', 0.35, 0.7, { big: 1 }],
+  blast: (e) => { const f = { sn: 'nova', hyper: 'nova', turn: 'beams', ia: 'pale', kilo: 'gold', gamma: 'beams', holes: 'merge', torn: 'flare' }[e.kind], k = clamp((e.rank - 2) / 5, 0, 1); return [f, e.kind === 'torn' ? 0.9 : 1.1 + 0.4 * k, e.kind === 'hyper' ? 0.8 : e.kind === 'torn' ? 0.6 : 1.06 - 0.12 * k, { big: 1 }]; },
+  // keepers
+  coming: (e) => ['coming', e.star === 3 ? 1.1 : 0.85, e.star ? 0.82 : 1.05, { big: 1 }], sent: () => ['throw', 1, 0.6], batted: () => ['hit', 0.7, 1.1], died: () => ['lost', 0.6, 1.2], begin: () => ['won', 0.45, 1.25], won: () => ['won', 1, 1, { big: 1 }], lost: () => ['lost', 1, 1, { big: 1 }],
+  // the games round the hole
+  hit: (e) => ['hit', e.perfect ? 1 : 0.75, e.perfect ? 0.85 : 1.05], cut: () => ['blade', 0.75, 1.1], catch: () => ['pull', 0.6, 1.3], knock: () => ['hit', 0.4, 1.4], lap: () => ['throw', 0.45, 0.9], eat: () => ['swallow', 0.6, 1.25], miss: () => ['fall', 0.6, 0.8], split: () => ['blade', 0.6], swallow: () => ['fall', 1, 0.6], burst: () => ['nova', 1.2], meet: () => ['ignite', 0.6, 1.1], start: () => ['won', 0.35, 1.5], hum: () => null,
+};
+const GAP = { grab: 0.08, meteor: 0.10, throw: 0.12, strike: 0.15, atom: 0.12, arm: 0.2, bounce: 0.12, dip: 0.6, skip: 0.2, bond: 0.15, grew: 0.8, touch: 0.6, crack: 0.5, cut: 0.05, hit: 0.05, lap: 0.2, pebbles: 0.2 };
+
+export function createSounds({ ear, on = false }) {      // ear(): [your head, the way you face], in the same metres as the events
+  const A = { on, failed: null, played: 0 }, buf = {}, last = {}; let ac = null, soft = null, veil = null, loud = null, live = 0, hushed = 0, loading = false, bed = null, near = null; try { const v = localStorage.getItem(KEY); if (v !== null) A.on = v === '1'; } catch { /* private window */ }
+  function build() { ac = new AudioContext(); const c = ac.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 6; c.attack.value = 0.003; c.release.value = 0.4; const g = ac.createGain(); g.gain.value = 0.95; c.connect(g).connect(ac.destination); veil = ac.createGain(); soft = ac.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 19000; soft.connect(veil).connect(c); loud = ac.createGain(); loud.connect(c); }
+  async function load() { if (loading) return; loading = true; await Promise.all(FILES.map(async (f) => { try { const r = await fetch(new URL(`./sounds/${f}.mp3?v=1`, import.meta.url)); buf[f] = await ac.decodeAudioData(await r.arrayBuffer()); } catch (x) { A.failed = `${f}: ${x.message}`; } })); A.ready = true; bed ??= keep('bed'); near ??= keep('hole'); }
+  const keep = (f) => { if (!buf[f]) return null; const s = ac.createBufferSource(), g = ac.createGain(), p = ac.createStereoPanner(); s.buffer = buf[f]; s.loop = true; g.gain.value = 0; s.connect(p).connect(g).connect(soft); s.start(); return { g, p }; };
+  A.wake = () => { if (!A.on) return; try { if (!ac) build(); ac.resume(); load(); } catch (x) { ac = null; A.failed = x.message; } };
+  A.set = (v) => { A.on = v; try { localStorage.setItem(KEY, v ? '1' : '0'); } catch { /* private window */ } if (v) A.wake(); else ac?.suspend(); return v; };
+  const place = (p) => { if (!p) return { pan: 0, far: 0 }; const [h, f] = ear(), x = p[0] - h[0], y = p[1] - h[1], z = p[2] - h[2], l = Math.hypot(x, y, z) || 1, r = Math.hypot(f[0], f[2]) || 1; return { pan: clamp((x * -f[2] + z * f[0]) / r / l, -1, 1) * 0.85, far: l }; };
+  A.play = (type, e = {}, pan = null) => {
+    if (!A.on || !ac || ac.state !== 'running' || !SAY[type]) return; const t = ac.currentTime; if (t - (last[type] ?? -9) < (GAP[type] || 0.03)) return; const q = SAY[type](e); if (!q || !buf[q[0]]) return; const [f, vol, speed = 1, o = {}] = q; if (live > 26 && !o.big) return; last[type] = t;
+    try {
+      const at = pan === null ? place(e.p || e.from || null) : { pan, far: 0.6 }, s = ac.createBufferSource(), g = ac.createGain(), p = ac.createStereoPanner(), l = ac.createBiquadFilter(); s.buffer = buf[f]; s.playbackRate.value = speed * rnd(0.95, 1.05); l.type = 'lowpass'; l.frequency.value = clamp(19000 / (1 + at.far * (o.big ? 0.25 : 0.7)), 700, 19000); p.pan.value = at.pan; g.gain.value = vol / (1 + at.far * (o.big ? 0.05 : 0.28)); s.connect(l).connect(g).connect(p).connect(o.big ? loud : soft); live++; A.played++; s.onended = () => { live--; }; s.start(t + Math.min(0.35, at.far * 0.012), o.skip || 0);
+    } catch (x) { A.failed = `${type}: ${x.message}`; }
+  };
+  A.event = (e) => A.play(e.type, e);
+  // hush 0..1: how deep the silence is. hole: the nearest one, if there is one
+  A.step = (hush = 0, hole = null) => { if (!ac || !A.on || !A.ready) return; const t = ac.currentTime; bed?.g.gain.setTargetAtTime(0.30, t, 2.5); if (near) { const q = hole && place(hole); near.g.gain.setTargetAtTime(q ? 0.55 / (1 + q.far * 1.6) : 0, t, 0.5); if (q) near.p.pan.setTargetAtTime(q.pan, t, 0.2); } if (Math.abs(hush - hushed) < 0.004) return; hushed = hush; veil.gain.setTargetAtTime(Math.max(0.0001, (1 - hush) ** 2.4), t, 0.08); soft.frequency.setTargetAtTime(180 + 18800 * (1 - hush) ** 3, t, 0.10); };
+  A.has = Object.keys(SAY); return A;
+}

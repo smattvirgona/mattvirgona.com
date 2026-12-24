@@ -60,42 +60,7 @@ export function createMusic({ quiet = false } = {}) {        // quiet: make no p
     M.kick *= Math.exp(-dt * 7);
   };
 
-  // ---- sounds: soft, all from one five-note scale so they sit under most music --------------
-  let ac = null, out = null, noise = null;
-  M.wake = () => {
-    try {
-      if (!ac) {
-        ac = new AudioContext(); out = ac.createDynamicsCompressor(); const g = ac.createGain(); g.gain.value = 0.55; out.connect(g).connect(ac.destination);
-        noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-      }
-      ac.resume();
-    } catch { ac = null; }
-  };
-  const NOTE = [0, 3, 5, 7, 10];
-  const hz = (n) => 220 * Math.pow(2, (NOTE[((n % 5) + 5) % 5] + 12 * Math.floor(n / 5)) / 12);
-  const env = (v, a, d, pan) => { const g = ac.createGain(), t = ac.currentTime; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, v), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); const p = ac.createStereoPanner(); p.pan.value = clamp(pan, -0.9, 0.9); g.connect(p).connect(out); return g; };
-  const tone = (type, f0, f1, v, a, d, pan = 0) => { const o = ac.createOscillator(), t = ac.currentTime; o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + a + d); o.connect(env(v, a, d, pan)); o.start(t); o.stop(t + a + d + 0.05); };
-  const hiss = (f0, f1, q, v, a, d, pan = 0) => { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), t = ac.currentTime; s.buffer = noise; s.loop = true; f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + a + d); s.connect(f).connect(env(v, a, d, pan)); s.start(t, Math.random()); s.stop(t + a + d + 0.05); };
-  const SOUND = {
-    make: (o) => tone('sine', hz(2), hz(5), 0.10, 0.05, 0.35, o.pan),
-    grab: (o) => tone('sine', hz(5), hz(4), 0.08, 0.01, 0.15, o.pan),
-    throw: (o) => hiss(500, 1500, 1.2, 0.14, 0.05, 0.3, o.pan),
-    strike: (o) => hiss(o.kind === 'chop' ? 2600 : 900, o.kind === 'chop' ? 700 : 260, 0.9, 0.22, 0.015, 0.22, o.pan),
-    lap: (o) => tone('triangle', hz(4 + o.n), hz(4 + o.n), 0.10, 0.005, 0.5, o.pan),
-    cut: (o) => { hiss(5200, 1400, 1.5, 0.20, 0.004, 0.16, o.pan); tone('triangle', hz(3 + (o.n || 0) % 10), hz(3 + (o.n || 0) % 10), 0.16, 0.004, 0.55, o.pan); },
-    pop: (o) => { tone('sine', 190, 60, 0.4, 0.004, 0.22, o.pan); tone('triangle', hz(1 + (o.n || 0) % 10), hz(1 + (o.n || 0) % 10), 0.14, 0.004, 0.5, o.pan); },
-    catch: (o) => { tone('sine', hz(8 + (o.n || 0) % 5), hz(8 + (o.n || 0) % 5), 0.13, 0.03, 1.0, o.pan); },
-    knock: (o) => tone('sine', 160, 80, 0.2, 0.004, 0.2, o.pan),
-    hit: (o) => { tone('sine', 150, 55, 0.45, 0.004, 0.25, o.pan); tone('triangle', hz(2 + (o.n || 0) % 12), hz(2 + (o.n || 0) % 12), o.perfect ? 0.22 : 0.14, 0.004, 0.7, o.pan); },
-    split: (o) => tone('triangle', hz(7), hz(12), 0.12, 0.02, 0.6, o.pan),
-    miss: (o) => tone('sine', 130, 62, 0.18, 0.02, 0.5, o.pan),
-    eat: (o) => tone('sine', 88, 34, 0.32, 0.01, 0.5),
-    swallow: () => { tone('sawtooth', 70, 22, 0.10, 1.2, 1.5); hiss(1800, 60, 0.8, 0.20, 1.6, 1.0); },
-    burst: () => { tone('sine', 110, 24, 0.9, 0.006, 1.7); hiss(3800, 120, 0.5, 0.42, 0.01, 1.6); [5, 7, 9, 12].forEach((n) => tone('triangle', hz(n), hz(n), 0.07, 0.3, 2.6, (n - 8) * 0.15)); },
-    meet: () => { [2, 5, 7, 10].forEach((n, i) => tone('triangle', hz(n), hz(n), 0.10, 0.02 + i * 0.09, 1.4, (i - 1.5) * 0.3)); },
-    start: () => { [3, 5, 8].forEach((n) => tone('triangle', hz(n), hz(n), 0.08, 0.02, 0.8)); },
-  };
-  M.kit = { tone, hiss, hz, SOUND };
-  M.play = (name, o = {}) => { if (ac && M.sound && ac.state === 'running' && SOUND[name]) try { SOUND[name]({ pan: 0, ...o }); } catch { /* a missed sound is no matter */ } };
+  // ---- sounds: the same recordings as in the cosmos (sounds.js). fx is given by the page --------------
+  M.fx = null; M.wake = () => M.fx?.wake(); M.play = (name, o = {}) => { if (M.sound) M.fx?.play(name, o, o.pan ?? 0); };
   return M;
 }

@@ -8,6 +8,7 @@
 // cools (a fist near it): cooked, it sets as a glowing world, then lights up as a sun, then gives way altogether.
 import { createChem } from './chem.js?v=3';
 import { createOdd } from './odd.js?v=3';
+import { createBang } from './bang.js?v=1';
 
 export const R = { pebble: 0.009, rock: 0.045, gas: 0.056, pull: 0.096, sun: 0.112, full: 0.172 };
 const G = 0.0105, MAX_WORLDS = 14, MAX_CRUMBS = 90, MARKS = 6;
@@ -17,12 +18,13 @@ const unit = (a) => { const l = len(a); return l > 1e-9 ? mul(a, 1 / l) : [0, 1,
 const mix = (a, b, t) => add(a, sub(b, a), t), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const mass = (r) => (r / 0.1) ** 3, size = (m) => 0.1 * Math.cbrt(m);
 const turn = (v, k, a) => { const c = Math.cos(a), s = Math.sin(a); return add(add(mul(v, c), cross(k, v), s), k, dot(k, v) * (1 - c)); };
+export const room4 = (r) => clamp(Math.round(1 + r * 70), 2, 7);      // how many lights of life a world of this size can carry
 export const isStar = (w) => w.star > 0, isGas = (w) => !w.star && (w.raw > 0 || w.r >= R.gas), isHole = (w) => w.star === 3;
 const inHand = (w) => w.held.length > 0 || !!w.palm;
 const M = (w) => (w.star === 3 ? 2.2 + 40 * w.r : mass(w.r));      // what a thing weighs; a hole far more than its size
 
 export function createWorld(seed = 1) {
-  const S = { t: 0, seed, nextId: 1, worlds: [], crumbs: [], clashes: [], novas: [], marks: 0 };
+  const S = { t: 0, seed, nextId: 1, worlds: [], crumbs: [], guests: [], clashes: [], novas: [], marks: 0 };
   const W = { S, events: [], room: null, wide: 3.2 };          // wide: in space nothing drifts further from you than this
   const emit = (type, o = {}) => { if (W.events.length < 160) W.events.push({ type, ...o }); };
   const rnd = (a = 0, b = 1) => { S.seed = (S.seed + 0x6D2B79F5) | 0; let x = Math.imul(S.seed ^ (S.seed >>> 15), 1 | S.seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return a + (b - a) * (((x ^ (x >>> 14)) >>> 0) / 4294967296); };
@@ -107,7 +109,7 @@ export function createWorld(seed = 1) {
       let v = mul(was.v, 1.05); const s = len(v); if (s > 3) v = mul(v, 3 / s);
       if (w.growing && w.r < 0.018) { w.gone = true; emit('pebbles', { p: w.p, hue: w.hue }); continue; }
       if (w.clash) { w.grip = null; heave(w, v); emit('throw', { p: w.p, v, r: w.r, hue: w.hue }); continue; }
-      w.growing = false; w.grip = null; w.v = v; w.thrown = s > 0.7 ? 1.5 : 0; if (!w.dying) settle(w, s); emit('throw', { p: w.p, v, r: w.r, hue: w.hue });
+      w.growing = false; w.grip = null; w.v = v; w.thrown = s > 0.7 ? 1.5 : 0; if (!w.dying) settle(w, s); emit('throw', { p: w.p, v, r: w.r, hue: w.hue }); W.flung?.(w, v);
     }
   }
   const chem = createChem({ S, emit, any, worlds: () => S.worlds, wake: (w, k) => wake(w, k) }); W.chem = chem;
@@ -173,14 +175,16 @@ export function createWorld(seed = 1) {
   // twin: there are two, and whatever happens to one happens to the other in a mirror · fold: it is a hole full of sky, and space is twisted round it
   W.plant = (w, kind) => { if (!w.cut || w.seedling || w.dying) return false; w.seedling = kind; w.cut.shut = 1; emit('plant', { p: w.p, r: w.r, kind }); return true; };
   function wake(w, kind) {
-    if (w.life || isHole(w)) return; w.life = kind; w.lifeT = 0; w.loop = null; w.path = []; emit('alive', { p: w.p, r: w.r, kind, id: w.id });
+    if (w.life || isHole(w)) return; w.life = kind; w.lifeT = 0; w.grown = 0; w.loop = null; w.path = []; emit('alive', { p: w.p, r: w.r, kind, id: w.id });
     if (kind === 'twin') { const f = unit([w.p[0] - head[0], 0, w.p[2] - head[2]]), rt = [-f[2], 0, f[0]], side = dot(sub(w.p, head), rt) > 0 ? -1 : 1, at = add(w.p, rt, side * (w.r + 0.17)); w.mirror = { p: at, n: rt }; const t = make({ ...w, id: undefined, held: [], marks: w.marks.map((m) => ({ ...m })), ring: w.ring ? { ...w.ring } : null, cut: null, p: reflect(w.p, w.mirror), twin: w.id }); if (t) { t.id = S.nextId++; w.twin = t.id; w.lead = 1; t.lead = 0; } }
   }
   W.wake = wake;
   const reflect = (p, m) => add(p, m.n, -2 * dot(sub(p, m.p), m.n)), flip = (v, m) => add(v, m.n, -2 * dot(v, m.n));
   const unlink = (w) => { if (!w.twin) return; const o = S.worlds.find((x) => x.id === w.twin); if (o) { o.twin = 0; if (o.life === 'twin') o.life = null; } w.twin = 0; };
   function living(w, dt) {
-    w.lifeT += dt; w.squashV += Math.sin(w.lifeT * 1.7) * 0.10 * dt * 8; w.squashD = w.axis;                    // it breathes
+    w.lifeT += dt; if (!w.voyage && !(w.twin && !w.lead)) {      // where there is sunlight, life spreads: one more light at a time, as many as the world has room for
+      let sunlit = 0; for (const o of S.guests.length ? S.worlds.concat(S.guests) : S.worlds) if (o.star === 1 && !o.dying && !o.voyage && (o.lit || 0) > 0.4) { const d = dist(o.p, w.p) - o.r; if (d > 0.03 && d < 1.3) sunlit = 1; } w.sunlit = sunlit; const was = Math.floor(w.grown || 0); if (sunlit) w.grown = Math.min(room4(w.r) - 1, (w.grown || 0) + dt / 22); if (Math.floor(w.grown || 0) > was) emit('grew', { p: w.p, r: w.r, kind: w.life, n: was + 2 }); }
+    w.squashV += Math.sin(w.lifeT * 1.7) * 0.10 * dt * 8; w.squashD = w.axis;                    // it breathes
     if (w.life === 'echo') {
       w.path ??= []; (w.trail ??= []).push(w.p.slice()); if (w.trail.length > 170) w.trail.shift();
       if (inHand(w)) { w.loop = null; w.path.push(w.p.slice()); if (w.path.length > 260) w.path.shift(); }
@@ -245,29 +249,22 @@ export function createWorld(seed = 1) {
     c.done = true; a.clash = Math.max(0, a.clash - 1); a.squashV = -0.8; const m = mass(a.r) + mass(b.r) * (c.kind === 'rock' ? 0.8 : 1);
     if (c.kind === 'hard') { b.clash = Math.max(0, b.clash - 1); shatter(a, 0.30); shatter(b, 0.42); emit('break', { p: at, n: c.n, r: a.r, hue: a.hue, hue2: b.hue }); return; }
     if (b.held.length) { a.held = [...new Set([...a.held, ...b.held])]; a.grip = null; a.gap = 0; } if (b.palm && !a.palm && !a.held.length && a.r < 0.075) a.palm = b.palm;
-    b.gone = true; a.raw = 0; a.tally = (a.tally || 1) + (b.tally || 1); unlink(b); if (b.life && !a.life) { a.life = b.life; a.lifeT = 0; }
+    b.gone = true; a.raw = 0; a.tally = (a.tally || 1) + (b.tally || 1); unlink(b); if (b.life && !a.life && !a.star) { a.life = b.life; a.lifeT = 0; a.grown = b.grown || 0; }
     // whatever was sinking into the one that is gone now sinks into the one that took it
     for (const x of S.clashes) if (!x.done && x.a === b.id) { const w = S.worlds.find((y) => y.id === x.b); if (!w) continue; x.a = a.id; a.clash++; const z = sub(w.p, a.p), s2 = clamp(x.t / x.T, 0, 0.9), e2 = s2 * s2 * (3 - 2 * s2) * 0.55 + s2 * 0.45, to = Math.max(0, a.r - x.rb * 0.75); x.n = unit(z); x.ra = a.r; x.from = Math.max(to, (len(z) - to * e2) / (1 - e2)); x.kind = a.star && w.star ? 'stars' : a.star ? 'fed' : isGas(a) ? 'gas' : 'rock'; }
-    if (c.kind === 'stars' && !a.clash) { a.r = Math.min(0.21, size(m)); a.swell = 1; a.p = mix(a.p, b.p, 0.4); return nova(a, Math.min(2, 0.5 + a.tally * 0.28)); }
+    if (c.kind === 'stars' && !a.clash) { a.r = Math.min(0.21, size(m)); a.swell = 1; a.p = mix(a.p, b.p, 0.4); return bang.end(a, a.tally >= 3 ? 'hyper' : 'sn'); }
     if (c.kind === 'rock') { mark(a, c.n, clamp(0.35 + c.q * 0.8, 0.3, 1.1), 1); a.molten = Math.min(1, a.molten + c.q); a.wet = (a.wet + b.wet * c.q) / (1 + c.q); a.air = Math.min(1, a.air + 0.2 * b.wet); if (c.q > 0.12) ringOn(a, cross(c.n, c.side), 0.12 + c.q * 0.4, b.hue, 0.5); }
     if (c.kind === 'gas') { mark(a, c.n, 0.3 + 0.4 * c.q, isGas(b) ? 0 : 0.5); a.hue += (b.hue - a.hue) * c.q * 0.5; a.spin = Math.min(1.4, a.spin + 0.25 * c.q); if (b.ring && !a.ring) a.ring = b.ring; }
-    if (!a.star) a.warm = clamp(a.warm + 0.10 * c.q, -1, 1); if (a.star === 2) a.star = m > mass(0.03) ? 1 : 2;
+    if (!a.star) a.warm = clamp(a.warm + 0.10 * c.q, -1, 1); 
     resize(a, size(m)); emit('merged', { p: a.p, r: a.r, kind: c.kind, id: a.id, q: c.q });
   }
-  function nova(w, power) {                    // it swells, falls in on itself, goes quiet, and bursts
-    if (w.dying) return; w.dying = 'nova'; w.dieT = 0; w.power = power; emit('swell', { p: w.p, r: w.r, id: w.id });
-  }
-  W.nova = nova;
+  const bang = createBang({ S, emit, any, rnd, inHand, collapse, shatter: (w, v) => shatter(w, v), unlink, wave: odd.gravityWave }); W.bang = bang;
+  W.nova = (w, power = 1) => bang.end(w, power >= 1.3 ? 'hyper' : 'sn');
   function dying(w, dt) {
     w.dieT += dt; if (!inHand(w)) w.v = mul(w.v, Math.exp(-dt * 0.12));
     if (w.dying === 'nova') {
-      const t = w.dieT, r0 = w.r0 ?? (w.r0 = w.r);
-      if (t < 11) { w.swell = Math.min(1, w.swell + dt / 9); w.r = r0 * (1 + 0.42 * smooth(0, 11, t) + 0.02 * smooth(3, 11, t) * Math.sin(t * t * 0.55)); }
-      else if (t < 12.6) { if (!w.fell) { w.fell = 1; emit('fall', { p: w.p, r: w.r }); } const q = (t - 11) / 1.6; w.r = r0 * 1.42 * (1 - q * q) + 0.02; }
-      else {
-        const hue = w.hue; S.novas.push({ p: w.p.slice(), v: w.v.slice(), core: w.id, t: 0, power: w.power || 1, hue }); w.dying = null; w.star = 2; w.r = 0.021; w.swell = 0; w.r0 = undefined; w.fell = 0; w.ring = null; w.age = 0; w.grip = null; if ((w.power || 1) >= 1.3) collapse(w); chem.scatter(w.p, 7, 0.45); emit('nova', { p: w.p, power: w.power || 1, hue });
-        for (let i = 0; i < 26; i++) { const d = any(); crumb(add(w.p, d, 0.09), mul(d, rnd(0.22, 0.75)), rnd(0.005, 0.014), { heat: 1, hue: rnd(), fresh: true }); }
-      }
+      const kind = w.bang; bang.dying(w, dt); if (w.dying) return; chem.scatter(w.p, 7, 0.45);
+      for (let i = 0; i < 26; i++) { const d = any(); crumb(add(w.p, d, 0.09), mul(d, rnd(0.22, 0.75)), rnd(0.005, 0.014), { heat: 1, hue: kind === 'kilo' ? 0.12 : rnd(), fresh: true }); }
     } else {
       const q = w.dieT / w.dieFor; w.crack = q; if (q < 1) return;
       const gas = isGas(w), n = gas ? 3 : clamp(Math.round(w.r * 170), 3, 7), m = mass(w.r) * 0.72; let left = 1; w.gone = true;
@@ -279,7 +276,7 @@ export function createWorld(seed = 1) {
   // ---- one step --------------------------------------------------------------------------
   W.step = (dt) => {
     dt = clamp(dt, 0, 0.05); S.t += dt; const ws = S.worlds;
-    const real = dt; for (const w of ws) { const dt = real * odd.rate(w); if (w.flat) { odd.flat(w, real); continue; } if (odd.rewind(w, real)) continue; if (w.life === 'maybe') odd.maybe(w, real); if (w.spread) continue; if (w.calmT) w.calmT = Math.max(0, w.calmT - dt);
+    const real = dt; for (const w of ws) { const dt = real * odd.rate(w) * (w.dying === 'nova' || inHand(w) ? 1 : 1 - 0.88 * S.hush); if (w.flat) { odd.flat(w, real); continue; } if (odd.rewind(w, real)) continue; if (w.life === 'maybe') odd.maybe(w, real); if (w.spread) continue; if (w.calmT) w.calmT = Math.max(0, w.calmT - dt);
       // a dead star, flicked, spins up and stays up: a pulsar
       if (w.star === 2) { const k = Math.abs(w.spin); if (k > 0.9) { w.pulse = Math.min(1, (w.pulse || 0) + dt * 0.7); const want = W.turn || 2.4; w.spin += (Math.sign(w.spin) * want - w.spin) * dt * 0.8; } else w.pulse = Math.max(0, (w.pulse || 0) - dt * 0.5); w.beam = turn(unit(add(w.axis, unit(cross(w.axis, [0.31, 0.2, 0.93])), 0.9)), w.axis, w.ang); }
       w.age += dt; w.ang = (w.ang + w.spin * dt) % 6.283185307; w.glow *= Math.exp(-dt * 0.5); w.molten = Math.max(0, w.molten - dt * (0.014 + 0.02 * Math.max(0, 0.6 - w.warm))); if (w.apart) w.apart = Math.max(0, w.apart - dt); if (w.shard) w.shard = Math.max(0, w.shard - dt / 40); if (w.thrown) w.thrown = Math.max(0, w.thrown - dt);
@@ -296,12 +293,12 @@ export function createWorld(seed = 1) {
       if (w.dying) dying(w, dt); if (w.gone) { unlink(w); continue; } if (w.cut) halves(w, dt); if (w.life) living(w, dt); if (w.twin && !w.lead && !inHand(w) && !w.clash) continue; w.freed = Math.max(0, (w.freed || 0) - dt); if (!w.held.length && !w.sunk && !isHole(w)) inPalm(w, dt); else if (w.held.length) w.palm = null;
       if (w.clash) { if (!w.dying) w.feel = []; } else if (w.held.length) carry(w, dt); else if (w.palm) rest(w, dt); else if (w.sunk) sink(w, dt); else if (w.dying) drift(w, dt); else if (!w.clash && !w.dying) { fly(w, dt); if (!w.sunk && !w.gone && !w.dying) contact(w, dt); }
       if (!w.clash && !w.dying && !w.sunk && !isHole(w)) touch(w, dt);
-      if (w.star === 1 && !w.dying && !w.clash) { w.lit = Math.min(1, (w.lit || 0) + dt / 4); w.r += dt * 0.00016; if (w.r >= R.full) nova(w, 1); }
+      if (w.star === 1 && !w.dying && !w.clash) { w.lit = Math.min(1, (w.lit || 0) + dt / 4); w.r += dt * 0.00016; if (w.r >= R.full) bang.end(w, (w.tally || 1) >= 3 ? 'hyper' : 'sn'); }
     }
     for (let i = 0; i < ws.length; i++) for (let j = i + 1; j < ws.length; j++) pair(ws[i], ws[j], dt);
     haul(dt); for (const c of [...S.clashes].sort((x, y) => (S.clashes.some((z) => z.b === x.a) ? 1 : 0) - (S.clashes.some((z) => z.b === y.a) ? 1 : 0))) meeting(c, dt); mirrors(); S.clashes = S.clashes.filter((c) => !c.done);
-    for (const n of S.novas) { n.t += dt; const core = n.t < 16 && ws.find((x) => x.id === n.core && !x.gone && !x.clash); if (core) { n.p = core.p.slice(); n.v = core.v; } else { n.p = add(n.p, n.v || [0, 0, 0], dt); n.v = mul(n.v || [0, 0, 0], Math.exp(-dt * 0.3)); } const front = W.shell(n), was = n.front || 0; n.front = front; for (const w of ws) { const d = dist(w.p, n.p); if (w.id !== n.core && !inHand(w) && d > 0.05 && d >= was && d < front && free(w)) { const o = unit(sub(w.p, n.p)); w.v = add(w.v, o, 0.22 / (1 + mass(w.r))); bump(w, o, 0.22); if (!w.star) { w.warm = Math.min(1, w.warm + 0.45); w.molten = Math.max(w.molten, 0.5); } if (w.ring) w.ring.amt *= 0.5; } } }
-    S.novas = S.novas.filter((n) => n.t < 26); rubble(dt); chem.step(dt); odd.step(dt); S.worlds = S.worlds.filter((w) => !w.gone);
+    for (const n of S.novas) { n.t += dt; const core = n.t < 16 && ws.find((x) => x.id === n.core && !x.gone && !x.clash); if (core) { n.p = core.p.slice(); n.v = core.v; } else { n.p = add(n.p, n.v || [0, 0, 0], dt); n.v = mul(n.v || [0, 0, 0], Math.exp(-dt * 0.3)); } const front = W.shell(n), was = n.front || 0; n.front = front; for (const w of ws) { const d = dist(w.p, n.p); if (w.id !== n.core && !inHand(w) && d > 0.05 && d >= was && d < front && free(w)) { const o = unit(sub(w.p, n.p)); w.v = add(w.v, o, 0.075 * n.rank / (1 + mass(w.r))); bump(w, o, 0.22); bang.reached(w, n, d); if (!w.star) { w.warm = Math.min(1, w.warm + 0.45); w.molten = Math.max(w.molten, 0.5); } if (w.ring) w.ring.amt *= 0.5; } } }
+    S.novas = S.novas.filter((n) => n.t < 26); { const slow = dt * (1 - 0.88 * S.hush); rubble(slow); chem.step(slow); } odd.step(dt); bang.step(dt); S.worlds = S.worlds.filter((w) => !w.gone);
   };
   W.shell = (n) => 0.06 + 4.6 * (1 - Math.exp(-n.t / 9)) * (0.7 + 0.3 * n.power);
 
@@ -363,10 +360,10 @@ export function createWorld(seed = 1) {
   // the hand was fast and is stopping: that is a throw. Gives back how fast it leaves
   function fling(w, v, dt) { const sp = len(v); if (sp > (w.top || 0)) { w.top = sp; w.topV = v; } else w.top *= Math.exp(-dt * 2.5); if (w.top > 1.25 && sp < w.top * 0.70) { const o = mul(w.topV, Math.min(1.1, 3 / w.top)); w.top = 0; return o; } return null; }
   // what is coming apart still flies, and bounces. A sun about to burst goes off as soon as it hits something hard enough
-  function drift(w, dt) { w.p = add(w.p, w.v, dt); const v = len(w.v); if (v > 0.02) bounds(w, dt); if (w.p[1] < w.r * 0.4) { if (w.v[1] < -0.9) set(w); w.p[1] = w.r * 0.4; w.v[1] = Math.abs(w.v[1]) * 0.5; } if (w.dying === 'nova' && v > 0.5) for (const o of S.worlds) if (o !== w && !o.gone && !o.sunk && dist(o.p, w.p) < o.r + w.r) { set(w); break; } }
-  const set = (w) => { if (w.dying === 'nova' && w.dieT < 11) { w.dieT = 11; emit('trigger', { p: w.p, r: w.r }); } };
+  function drift(w, dt) { w.p = add(w.p, w.v, dt); if (w.voyage) return; const v = len(w.v); if (v > 0.02) bounds(w, dt); if (w.p[1] < w.r * 0.4) { if (w.v[1] < -0.9) set(w); w.p[1] = w.r * 0.4; w.v[1] = Math.abs(w.v[1]) * 0.5; } if (w.dying === 'nova' && v > 0.5) for (const o of S.worlds) if (o !== w && !o.gone && !o.sunk && dist(o.p, w.p) < o.r + w.r) { set(w); break; } }
+  const set = (w) => { if (w.dying === 'nova' && w.dieT < (w.wait ?? 11)) { w.dieT = w.wait ?? 11; emit('trigger', { p: w.p, r: w.r }); } };
   function rest(w, dt) {
-    w.feel = []; const drop = (v, why) => { w.palm = null; w.freed = 0.45; w.v = v; const s = len(v); w.thrown = s > 0.7 ? 1.5 : 0; if (!w.dying) settle(w, s); emit('throw', { p: w.p, v, r: w.r, hue: w.hue, why }); };
+    w.feel = []; const drop = (v, why) => { w.palm = null; w.freed = 0.45; w.v = v; const s = len(v); w.thrown = s > 0.7 ? 1.5 : 0; if (!w.dying) settle(w, s); emit('throw', { p: w.p, v, r: w.r, hue: w.hue, why }); W.flung?.(w, v); };
     const both = w.palm === 'both', hs = (both ? ['left', 'right'] : [w.palm]).map((s) => hands[s]); if (hs.some((h) => !h || h.pinch)) return drop(mul(w.v, 0.6), 'lost');
     const h = hs[0], v = both ? mix(hs[0].v, hs[1].v, 0.5) : h.v, sp = len(v), goal = both ? mix(hs[0].p, hs[1].p, 0.5) : spot(w, h), was = w.p; w.p = mix(w.p, goal, 1 - Math.exp(-dt * (both ? 16 : 24))); w.v = mul(sub(w.p, was), 1 / Math.max(dt, 1e-3));
     for (const q of hs.flatMap(parts)) { const deep = w.r + q.r + 0.004 - dist(q.p, w.p); if (deep > 0) { feelAt(w, q, deep, dt); const o = unit(sub(q.p, w.p)), rel = sub(q.v, v); if (!q.palm && len(rel) > 0.05) rub(w, o, add(rel, o, -dot(rel, o)), dt * 0.5); } }      // fingers turn it where it lies
@@ -378,8 +375,10 @@ export function createWorld(seed = 1) {
     if (isGas(w) || w.star) { w.squashD = h.n; w.squash += (1 - 0.24 * smooth(0.3, 0.9, h.fist) - w.squash) * dt * 7; w.squashV = 0; } else { w.crush = h.fist > 0.86 ? (w.crush || 0) + dt : Math.max(0, (w.crush || 0) - dt * 2); w.crack = w.crush / 0.8; if (w.crush > 0.8) { w.gone = true; w.crack = 0; for (let i = 0; i < 6 + w.r * 260; i++) { const d = any(); crumb(add(w.p, d, w.r * rnd(0.2, 0.9)), add(v, d, rnd(0.05, 0.28)), w.r * rnd(0.12, 0.30), { hue: w.hue + rnd(-0.05, 0.05), heat: rnd(0.3, 1) }); } if (w.life) { const c = chem.cell(w.life, w.p, add(v, [0, 0.2, 0]), 5); c.shy = 6; } emit('crush', { p: w.p, r: w.r, hue: w.hue }); } }
   }
   function fly(w, dt) {
+    if (w.voyage) { w.p = add(w.p, w.v, dt); w.orbit = 0; return; }      // on its way from one keeper to another (keepers.js)
     let a = [0, 0, 0], host = null, best = 0;
-    for (const o of S.worlds) { if (o === w || o.gone || o.sunk || (w.apart && o.apart)) continue; const d = sub(o.p, w.p), l = Math.max(len(d), o.r + w.r * 0.5), g = G * M(o) * (w.star && o.star ? 2.6 : 1) / (l * l); if (o.life === 'lift' && l < 1.1) { a = add(a, unit(d), -0.10 * (1.1 - l)); a = add(a, [0, 1, 0], 0.09 * (1.1 - l)); continue; } if (o.life === 'fold' && l < 0.9) a = add(a, unit(cross([0, 1, 0], d)), 0.20 * (0.9 - l)); if (l < 2.4) { a = add(a, unit(d), g); if ((isHole(o) ? !isHole(w) : o.r > w.r * 1.35 && !isHole(w)) && g > best) { best = g; host = o; } } }
+    for (const o of S.guests.length ? S.worlds.concat(S.guests) : S.worlds) { if (o === w || o.gone || o.sunk || (w.apart && o.apart)) continue; const d = sub(o.p, w.p), l = Math.max(len(d), o.r + w.r * 0.5), g = G * M(o) * (w.star && o.star ? 2.6 : 1) / (l * l); if (o.life === 'lift' && l < 1.1) { a = add(a, unit(d), -0.10 * (1.1 - l)); a = add(a, [0, 1, 0], 0.09 * (1.1 - l)); continue; } if (o.life === 'fold' && l < 0.9) a = add(a, unit(cross([0, 1, 0], d)), 0.20 * (0.9 - l)); if (l < 2.4) { a = add(a, unit(d), g); if ((isHole(o) ? !isHole(w) : o.r > w.r * 1.35 && !isHole(w)) && g > best) { best = g; host = o; } } }
+    if (w.orbit && !w.thrown && !w.star) for (const o of S.worlds) if (o !== w && o.orbit === w.orbit && !o.thrown && !o.star && !o.voyage && !o.gone) { const d = sub(w.p, o.p), l = len(d), room = (w.r + o.r) * 2.6; if (l < room) a = add(a, unit(d), 0.34 * (1 - l / room)); }      // round the same sun they give each other room
     { const q = odd.pull(w.p); if (q) a = add(a, q, w.star === 3 ? 0 : 0.8); const b = odd.inside(w.p); if (b?.law === 'up') { a = mul(a, -1.5); a[1] += 0.14; } if (w.calmT) a = [0, 0, 0]; }
     for (const n of S.novas) if (n.t < 3) a = add(a, unit(sub(w.p, n.p)), 0.02);
     const dh = sub(w.p, head), lh = len(dh); if (lh < 0.42 + w.r) a = add(a, unit(dh), 3 * (0.42 + w.r - lh));       // nothing comes at a face
@@ -389,7 +388,7 @@ export function createWorld(seed = 1) {
       const d = sub(w.p, host.p), l = len(d), o = unit(d), rel = sub(w.v, host.v), tan = add(rel, o, -dot(rel, o)), st = len(tan), need = Math.sqrt(best * l);
       const inward = -dot(rel, o), aimed = inward > need * 1.5;      // pushed straight at it: let it hit. Anything else is swept into a circle, even from rest
       if (!aimed) { const way = st > need * 0.2 ? unit(tan) : unit(cross(Math.abs(o[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], o)), wish = add(mul(way, need), o, clamp((host.r * (isHole(host) ? 5.2 : host.star ? 3.3 : 2.5) + w.r * 1.7 - l) * 0.6, 0, 0.12)); w.v = add(host.v, mix(rel, wish, 1 - Math.exp(-dt * (st > need * 0.6 ? 0.8 : 3)))); w.orbit = host.id; }
-    } else { w.v = mul(w.v, Math.exp(-dt * (w.thrown ? 0.12 : 0.45))); w.orbit = 0; }
+    } else { w.v = mul(w.v, Math.exp(-dt * (w.thrown ? 0.12 : w.star === 1 ? 1.5 : 0.45))); w.orbit = 0; }      // a sun left alone stays where it was put
     const s = len(w.v); if (s > 3) w.v = mul(w.v, 3 / s); w.p = add(w.p, w.v, dt);
     bounds(w, dt); water(w);
   }
@@ -430,13 +429,14 @@ export function createWorld(seed = 1) {
   }
   function pair(a, b, dt) {
     if (a.gone || b.gone || a.sunk || b.sunk || a.dying || b.dying || a.flat || b.flat || a.spread || b.spread || a.back || b.back || (a.apart && b.apart) || (a.twin && a.twin === b.id)) return;
+    if ((a.voyage && !a.voyage.in) || (b.voyage && !b.voyage.in)) return;      // on its way out it passes clear of what is at home
+    if (a.spiral || b.spiral || bang.circle(a, b) || bang.eats(a, b, dt)) return;
     if (isHole(a) || isHole(b)) {
       const h = isHole(a) && (!isHole(b) || a.r >= b.r) ? a : b, w = h === a ? b : a, d = dist(h.p, w.p), n = unit(sub(h.p, w.p));
-      if (isHole(w)) { if (d < (h.r + w.r) * 1.5) { h.r = Math.min(0.085, Math.cbrt(h.r ** 3 + w.r ** 3)); h.feed = 1.5; w.gone = true; odd.gravityWave(h.p); emit('ripple', { p: h.p, k: 1 }); } else for (const x of [h, w]) if (!x.held.length) x.v = add(x.v, unit(sub(x === h ? w.p : h.p, x.p)), 0.10 * dt / (d + 0.2)); return; }
       if (d > h.r * 3.4 + w.r) return;           // near it, a world is drawn out long and pulled away in a stream
       w.full ??= w.r; w.squashD = n; w.squash = Math.min(1.35, w.squash + dt * 0.9); w.squashV = 0; w.held = []; w.palm = null; w.growing = false; w.warm = Math.min(1, w.warm + dt * 0.3); w.molten = Math.min(1, w.molten + dt * 0.4); w.v = mix(w.v, h.v, dt * 0.8);
-      const was = mass(w.r), take = (0.25 + 2.2 * smooth(h.r * 3.4 + w.r, h.r + w.r * 0.4, d)) * Math.max(was, 0.02) * dt; w.r = size(Math.max(1e-6, was - take)); h.r = Math.min(0.085, Math.cbrt(h.r ** 3 + take * 9e-5)); h.feed = Math.min(1.5, (h.feed || 0) + dt * 1.4); h.hungry = 0;
-      w.stream = (w.stream || 0) - dt; if (w.stream <= 0) { w.stream = 0.022; emit('drain', { from: w.p, to: h.p, r: w.r, R: h.r, hue: w.hue, star: w.star }); } if (w.r < 0.011 || d < h.r) { w.gone = true; unlink(w); h.feed = 1.5; if (S.images.length < 3) S.images.push({ w: { ...w, r: Math.max(0.02, w.full || 0.03), held: [], feel: [], marks: w.marks, cut: null, clash: 0, dying: null, shock: null, id: S.nextId++ }, o: mul(unit(sub(w.p, h.p)), 1), h: h.id, t: 0 }); emit('swallowed', { p: h.p, r: h.r, id: w.id }); } return;
+      const was = mass(w.r), take = (0.25 + 2.2 * smooth(h.r * 3.4 + w.r, h.r + w.r * 0.4, d)) * Math.max(was, 0.02) * dt * (w.star === 1 ? 0.22 : 1); if (w.star === 1) { w.v = mix(w.v, h.v, Math.min(1, dt * 5)); const near = h.r + w.r * 0.95; if (d < near) w.p = add(h.p, n, -near); } w.r = size(Math.max(1e-6, was - take)); h.r = Math.min(0.085, Math.cbrt(h.r ** 3 + take * 9e-5)); h.feed = Math.min(1.5, (h.feed || 0) + dt * 1.4); h.hungry = 0;
+      w.stream = (w.stream || 0) - dt; if (w.stream <= 0) { w.stream = 0.022; emit('drain', { from: w.p, to: h.p, r: w.r, R: h.r, hue: w.hue, star: w.star }); } if (w.r < 0.011 || d < h.r) { w.gone = true; unlink(w); h.feed = 1.5; if (S.images.length < 3) S.images.push({ w: { ...w, r: Math.max(0.02, w.full || 0.03), held: [], feel: [], marks: w.marks, cut: null, clash: 0, dying: null, shock: null, id: S.nextId++ }, o: mul(unit(sub(w.p, h.p)), 1), h: h.id, t: 0 }); emit('swallowed', { p: h.p, r: h.r, id: w.id }); if (w.star === 1) bang.blast(h, 'torn'); } return;
     }
     const d = dist(a.p, b.p), sum = a.r + b.r; if (d < sum * 0.985) { if (a.growing || b.growing) return; return meet(a, b); } if (a.clash || b.clash) return;
     // near enough, the bigger one draws a stream off the smaller
@@ -450,7 +450,7 @@ export function createWorld(seed = 1) {
   function rubble(dt) {
     for (const c of S.crumbs) {
       c.age += dt; c.heat *= Math.exp(-dt * 0.16); let host = null, best = 0, l = 0;
-      if (c.held) { const h = hands[c.held]; if (!h || !h.pinch) c.held = null; else { const was = c.p; c.p = mix(c.p, h.pinchAt, 1 - Math.exp(-dt * 28)); c.v = mul(sub(c.p, was), 1 / Math.max(dt, 1e-3)); c.age = 1; c.free = 1.2; for (const w of S.worlds) if (!w.gone && !w.sunk && !isHole(w) && dist(w.p, c.p) < w.r + c.r) { const o = unit(sub(c.p, w.p)); resize(w, size(mass(w.r) + mass(c.r))); if (!w.star) mark(w, o, 0.12 + Math.min(0.14, c.r * 5), 1); c.gone = true; emit('meteor', { p: c.p, n: o, r: c.r, hue: c.hue, star: w.star }); break; } continue; } }
+      if (c.held) { const h = hands[c.held]; if (!h || !h.pinch) c.held = null; else { const was = c.p; c.p = mix(c.p, h.pinchAt, 1 - Math.exp(-dt * 28)); c.v = mul(sub(c.p, was), 1 / Math.max(dt, 1e-3)); c.age = 1; c.free = 1.2; for (const w of S.worlds) if (!w.gone && !w.sunk && !isHole(w) && dist(w.p, c.p) < w.r + c.r) { const o = unit(sub(c.p, w.p)); if (w.star === 2) bang.fed(w, mass(c.r) * 14); else resize(w, size(mass(w.r) + mass(c.r))); if (!w.star) mark(w, o, 0.12 + Math.min(0.14, c.r * 5), 1); c.gone = true; emit('meteor', { p: c.p, n: o, r: c.r, hue: c.hue, star: w.star }); break; } continue; } }
       c.free = Math.max(0, (c.free || 0) - dt); for (const s of ['left', 'right']) { const h = hands[s]; if (!h || dist(h.p, c.p) > 0.22) continue; for (const q of parts(h)) { const d = sub(c.p, q.p), dl = len(d), deep = c.r + q.r + 0.003 - dl; if (deep <= 0) continue; const o = dl > 1e-4 ? mul(d, 1 / dl) : [0, 1, 0]; c.p = add(c.p, o, deep); const into = dot(sub(q.v, c.v), o); if (into > 0) c.v = add(c.v, o, into * 1.3); c.free = Math.max(c.free, 0.8); } }
       for (const w of S.worlds) { if (w.gone || w.sunk) continue; const d = dist(w.p, c.p), g = G * M(w) / (d * d); if (w.life === 'lift' && d < 0.8) { c.v = add(add(c.v, [0, 1, 0], 0.35 * dt), unit(sub(c.p, w.p)), 0.12 * dt); continue; } if (g > best && d < w.r * 9 + 0.25) { best = g; host = w; l = d; } }
       if (host) {
@@ -458,7 +458,7 @@ export function createWorld(seed = 1) {
         c.v = add(c.v, o, -best * dt); const lane = host.r * (host.star ? 2.4 + (c.seed % 1) * 2.6 : 1.7 + (c.seed % 1) * 0.9), wait = smooth(0.3, 2.5, c.age);
         // led into a circle in the plane of the ring, each in its own lane
         const flat = unit(add(tan, up, -dot(tan, up))), wish = add(add(mul(flat, Math.sqrt(best * l)), o, clamp((lane - l) * 0.9, -0.12, 0.12)), up, -dot(d, up) * 0.9); c.v = add(host.v, mix(rel, wish, (1 - Math.exp(-dt * 1.5)) * wait * (1 - clamp(c.free || 0, 0, 1))));
-        if (l < host.r + c.r) { c.gone = true; if (isHole(host)) host.feed = Math.min(1.5, (host.feed || 0) + 0.08); else if (!host.dying) { resize(host, size(mass(host.r) + mass(c.r))); if (!host.star) mark(host, o, 0.10 + Math.min(0.12, c.r * 5), 1); emit('meteor', { p: c.p, n: o, r: c.r, hue: c.hue, star: host.star }); } continue; }
+        if (l < host.r + c.r) { c.gone = true; if (isHole(host)) host.feed = Math.min(1.5, (host.feed || 0) + 0.08); else if (!host.dying) { if (host.star === 2) bang.fed(host, mass(c.r) * 14); else resize(host, size(mass(host.r) + mass(c.r))); if (!host.star) mark(host, o, 0.10 + Math.min(0.12, c.r * 5), 1); emit('meteor', { p: c.p, n: o, r: c.r, hue: c.hue, star: host.star }); } continue; }
         c.round = Math.abs(l - lane) < host.r * 0.6 ? (c.round || 0) + dt : 0;
         if (c.round > (host.star ? 60 : 5) && (!host.star || S.crumbs.length > 60)) { c.gone = true; ringOn(host, up, 0.035, c.hue, host.ring ? host.ring.arc : 0.3); emit('settle', { p: c.p }); continue; }
       } else { const q = odd.pull(c.p); if (q) { const d = sub(c.p, S.dark.p), l = len(d), o = unit(d), rel = sub(c.v, S.dark.v), tan = add(rel, o, -dot(rel, o)); c.v = add(c.v, q, dt); if (len(tan) > 0.02 && l < 0.6) c.v = add(S.dark.v, mix(rel, add(mul(unit(tan), Math.sqrt(len(q) * l) * 1.15), o, clamp((0.15 + (c.seed % 1) * 0.16 - l) * 0.9, -0.14, 0.14)), 1 - Math.exp(-dt * 1.4))); } else c.v = mul(c.v, Math.exp(-dt * 0.35)); const b = odd.inside(c.p); if (b?.law === 'up') c.v[1] += 0.3 * dt; else if (b?.law === 'slow') c.p = add(c.p, c.v, -dt * 0.9); }
@@ -471,11 +471,11 @@ export function createWorld(seed = 1) {
   }
   // how much light each source gives: suns, dying suns, dwarfs, and anything that is being hit
   W.lights = () => {
-    const l = []; for (const w of S.worlds) { if (w.flat || w.spread) continue; if (isHole(w)) { l.push({ p: w.p, k: 0.22 + 0.75 * (w.feed || 0), heat: 0.05, swell: 0, r: w.r * 2, star: 3 }); continue; } if (w.cut && !w.dying) { l.push({ p: w.p, k: (w.star ? 2.6 : 1.15) * w.cut.k, heat: w.star ? 0.6 : 0, swell: 0, r: w.r, slit: w.cut.n, wide: 0.05 + 0.10 * w.cut.k, hue: w.hue, star: w.star }); if (w.star) continue; } if (w.star === 1) { const g = smooth(R.sun * 0.9, R.full, w.r); l.push({ p: w.p, k: (w.lit || 0) * (0.45 + 1.0 * g + 1.3 * w.swell) * (w.dieT > 11 && w.dying ? 0.12 : 1) * (1 - 0.7 * (w.chill || 0)), heat: g - 1.1 * (w.chill || 0), swell: w.swell, r: w.r, star: 1 }); } else if (w.star === 2) l.push({ p: w.p, k: 0.42 + 0.9 * (w.pulse || 0), heat: 1.6, swell: 0, r: w.r, star: 2, cone: w.pulse > 0.05 ? w.beam : null }); else if (w.life) l.push({ p: w.p, k: 0.20 * Math.min(1, w.lifeT / 3), heat: 0, swell: 0, r: w.r, life: w.life, spin: w.ang }); else if (w.dying) l.push({ p: w.p, k: 0.25 * (w.crack || 0), heat: -0.4, swell: 0, r: w.r }); }
+    const l = []; for (const w of S.guests.length ? S.worlds.concat(S.guests) : S.worlds) { if (w.flat || w.spread) continue; if (isHole(w)) { l.push({ p: w.p, k: 0.22 + 0.75 * (w.feed || 0), heat: 0.05, swell: 0, r: w.r * 2, star: 3 }); continue; } if (w.cut && !w.dying) { l.push({ p: w.p, k: (w.star ? 2.6 : 1.15) * w.cut.k, heat: w.star ? 0.6 : 0, swell: 0, r: w.r, slit: w.cut.n, wide: 0.05 + 0.10 * w.cut.k, hue: w.hue, star: w.star }); if (w.star) continue; } if (w.star === 1) { const g = smooth(R.sun * 0.9, R.full, w.r); l.push({ p: w.p, k: (w.lit || 0) * (0.45 + 1.0 * g + 1.3 * w.swell) * (w.fell ? 0.06 : 1) * (1 - 0.7 * (w.chill || 0)), heat: g - 1.1 * (w.chill || 0), swell: w.swell, r: w.r, star: 1 }); } else if (w.star === 2) l.push({ p: w.p, k: 0.42 + 0.9 * (w.pulse || 0), heat: 1.6, swell: 0, r: w.r, star: 2, cone: w.pulse > 0.05 ? w.beam : null }); else if (w.life) l.push({ p: w.p, k: 0.20 * Math.min(1, w.lifeT / 3), heat: 0, swell: 0, r: w.r, life: w.life, spin: w.ang }); else if (w.dying) l.push({ p: w.p, k: 0.25 * (w.crack || 0), heat: -0.4, swell: 0, r: w.r }); }
     for (const c of S.clashes) if (c.at) { const s = c.t / c.T; l.push({ p: c.at, k: (0.10 + 0.5 * Math.min(1, c.rb / 0.05)) * Math.sin(Math.min(1, s * 1.1) * 3.14) + 0.35 * Math.exp(-c.t * 2.5), heat: -0.3, swell: 0, r: c.rb }); }
-    for (const n of S.novas) l.push({ p: n.p, k: n.power * (2.2 * Math.exp(-n.t * 0.45) + 0.5 * Math.exp(-n.t * 0.12)), heat: 1.2 - n.t * 0.08, swell: 0, r: 0.05, nova: 1 });
+    for (const n of S.novas) l.push({ p: n.p, k: ({ holes: 0.12, ia: 0.6, gamma: 0.5, turn: 0.8 }[n.kind] || Math.min(1.4, n.power)) * (2.2 * Math.exp(-n.t * 0.45) + 0.5 * Math.exp(-n.t * 0.12)), heat: 1.2 - n.t * 0.08, swell: 0, r: 0.05, nova: 1 });
     return l.sort((a, b) => b.k - a.k);
   };
-  W.clear = () => { for (const w of S.worlds) { crumble(w, 2, 0.1); emit('vanish', { p: w.p, hue: w.hue }); } S.worlds = []; S.clashes = []; chem.clear(); odd.clear(); emit('clear'); };
+  W.clear = () => { for (const w of S.worlds) { crumble(w, 2, 0.1); emit('vanish', { p: w.p, hue: w.hue }); } S.worlds = []; S.clashes = []; chem.clear(); odd.clear(); bang.clear(); emit('clear'); };
   return W;
 }

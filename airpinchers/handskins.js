@@ -106,7 +106,8 @@ const FRAG = {
     }`,
   frog: /* glsl */ `
     void main() {
-      vec3 n = normalize(vN); vec3 v = normalize(cameraPosition - vW); bool web = vLay.z > 0.5 && vLay.z < 1.5, disc = vLay.z > 1.5; if (web && dot(n, v) < 0.0) n = -n;
+      vec3 n = normalize(vN); vec3 v = normalize(cameraPosition - vW); bool web = vLay.z > 0.5 && vLay.z < 1.5, disc = vLay.z > 1.5; if (!web && !gl_FrontFacing) discard;      // only the webs have two sides
+      if (web && dot(n, v) < 0.0) n = -n;
       float al = disc ? 4.0 : vLay.x, up = disc ? 0.6 : vLay.y, pad = disc ? 1.0 : 0.0, side = (1.0 - smoothstep(0.10, 0.42, abs(up - 0.02))) * smoothstep(-0.006, -0.03, vLay.w), a = 1.0;
       vec3 back = mix(vec3(0.075, 0.30, 0.050), vec3(0.25, 0.56, 0.11), ns(vP * 75.0)), belly = vec3(0.78, 0.66, 0.44), orange = mix(vec3(0.86, 0.25, 0.035), vec3(1.0, 0.46, 0.08), ns(vP * 120.0));
       vec3 c = mix(belly, back, smoothstep(-0.12, 0.22, up)); c = mix(c, back, smoothstep(-0.03, -0.004, vLay.w)); c = mix(c, vec3(0.07, 0.20, 0.62), side * (1.0 - smoothstep(1.2, 2.2, al)) * 0.85);

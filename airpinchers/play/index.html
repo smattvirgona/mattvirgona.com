@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en" data-relay="wss://party.mattvirgona.com" data-short="mattvirgona.com/play">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Air Pinchers: Games</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #04050a; color: #e9e4dc; overflow: hidden; font: 400 15px/1.5 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+  canvas { position: fixed; inset: 0; touch-action: none; }
+  #panel { position: fixed; left: 28px; bottom: 28px; width: min(360px, calc(100vw - 56px)); }
+  #panel.off { display: none; }
+  h1 { font-size: 26px; font-weight: 500; margin: 0 0 14px; }
+  .go { display: flex; gap: 10px; margin-bottom: 20px; }
+  button { font: inherit; color: inherit; background: rgba(12, 14, 24, .72); border: 1px solid rgba(255, 220, 180, .28); border-radius: 10px; padding: 11px 16px; cursor: pointer; text-align: left; }
+  button:hover:not(:disabled), button:focus-visible { border-color: rgba(255, 200, 140, .9); outline: none; }
+  button:disabled { opacity: .4; cursor: default; }
+  .go button { flex: 1; background: #f3c48f; color: #1a120a; border-color: transparent; font-weight: 600; text-align: center; }
+  .go button:disabled { background: #57504a; color: #d5cdc4; }
+  .games { display: grid; gap: 8px; }
+  .games b { font-weight: 600; } .games span { display: block; font-size: 13.5px; opacity: .82; }
+  .more { font-size: 13.5px; opacity: .82; margin: 16px 0 0; }
+  #code { display: none; } html[data-relay] #code { display: block; margin-bottom: 20px; } html[data-relay] #panel { width: min(420px, calc(100vw - 56px)); max-height: calc(100vh - 56px); overflow: auto; } html[data-relay] .home, html:not([data-relay]) .online { display: none; }
+  #code p { margin: 0 0 10px; } #slots { display: flex; gap: 10px; margin-bottom: 12px; align-items: center; } #slots span { width: 52px; height: 52px; border-radius: 12px; border: 1px dashed rgba(255, 220, 180, .35); display: grid; place-items: center; } #slots svg { width: 36px; }
+  #signs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; } #signs button { padding: 0; aspect-ratio: 1; display: grid; place-items: center; } #signs svg { width: 62%; } #hall { min-height: 1.5em; margin: 10px 0 0 !important; }
+  #beat, #note { font-size: 13px; opacity: .75; margin: 12px 0 0; min-height: 1em; }
+</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three/build/three.module.js", "three/addons/": "../vendor/three/jsm/" } }</script>
+</head>
+<body>
+<div id="panel">
+  <h1>Air Pinchers: Games</h1>
+  <div id="code">
+    <p><b>Playing together?</b> Touch the four signs on the laptop. Or go straight in to play alone.</p>
+    <div id="slots" aria-live="polite"></div><div id="signs"></div><p id="hall" aria-live="polite"></p>
+  </div>
+  <div class="go"><button id="room">In your room</button><button id="space">In space</button></div>
+  <div class="games">
+    <button data-game="feed"><b>Feed</b><span>Pinch light out of the air and throw it round the hole. Chop it in two. Fill the hole until it bursts.</span></button>
+    <button data-game="rally"><b>Rally</b><span>Hit the comet. It whips round the hole and comes back faster. Three misses and it is over.</span></button>
+    <button data-game="slice"><b>Slice</b><span>Light flies out on the beat. Slice the blades, punch the balls, catch the bubbles with an open hand.</span></button>
+  </div>
+  <p class="more"><span class="home">More than one headset? Open this page on each and you are in the same game.</span> In the same room, both point with two index fingers and touch fingertips for a second: the hole then sits in the same spot for you both.</p>
+  <p class="more"><a style="color:#f3c48f" href="../">Cosmos</a> · <a style="color:#f3c48f" href="../party/">Party page for the laptop: who is here, MIDI and OSC</a></p>
+  <p id="beat"></p><p id="note"></p>
+</div>
+<script type="module" src="./main.js?v=13"></script>
+</body>
+</html>

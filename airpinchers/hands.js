@@ -1,6 +1,11 @@
 // Hands: the standard WebXR hand model (hands/*.glb, MIT) bent by the tracked joints,
-// in a few looks. 'real' cuts a hand-shaped hole so the headset's cameras show your own.
-export const HAND_STYLES = ['natural', 'real', 'glass', 'stars', 'outline'];
+// in a few looks. 'real' cuts a hand-shaped hole so the headset's cameras show your own. The novelty hands
+// (monkey, skeleton and so on) are in handskins.js.
+import { createSkins, NOVELTY } from './handskins.js?v=1';
+const PLAIN = ['stars', 'glass', 'outline', 'real'];
+export const HAND_STYLES = [...PLAIN, ...NOVELTY];
+// what can be chosen where: your own hands only show where the cameras do
+export const LOOKS = { room: ['real', 'stars', 'glass', 'outline', ...NOVELTY], space: ['stars', 'glass', 'outline', ...NOVELTY] };
 
 export function createHands(ctx) {
   const THREE = ctx.THREE;
@@ -34,7 +39,7 @@ export function createHands(ctx) {
     }`;
   const fragHead = /* glsl */ `
     varying vec3 vN; varying vec3 vW; varying vec3 vTip; varying float vWrist; varying vec3 vP;
-    uniform float uTime; uniform vec3 uTint; uniform vec3 uSkin;
+    uniform float uTime; uniform vec3 uTint;
     ${ctx.glslMdSky}
     float hh(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
     float hn(vec3 x) {
@@ -45,28 +50,6 @@ export function createHands(ctx) {
     float cuff() { return 1.0 - smoothstep(-0.012, 0.016, vWrist); }   // melts away at the wrist
   `;
   const FRAG = {
-    natural: /* glsl */ `
-      void main() {
-        vec3 n = normalize(vN), v = normalize(cameraPosition - vW);
-        float nv = clamp(dot(n, v), 0.0, 1.0);
-        float key = dot(n, normalize(vec3(0.25, 0.9, 0.35)));
-        float wrap = clamp((key + 0.45) / 1.45, 0.0, 1.0);
-        vec3 skin = uSkin * (0.93 + 0.12 * hn(vP * 260.0)) * mix(vec3(1.0), vec3(1.03, 0.96, 0.94), hn(vP * 55.0));
-        float tipRed = 1.0 - smoothstep(0.0, 0.03, length(vTip));
-        skin = mix(skin, skin * vec3(1.05, 0.91, 0.88), tipRed * 0.5);
-        // light bleeding through the skin where the light turns away
-        vec3 sub = vec3(0.42, 0.17, 0.11) * uSkin * smoothstep(0.0, 0.35, wrap) * (1.0 - smoothstep(0.35, 0.8, wrap));
-        vec3 amb = mix(vec3(0.34), uTint * 0.45, 0.3) * (0.85 + 0.15 * n.y);
-        vec3 col = skin * (amb * 0.75 + vec3(1.0, 0.97, 0.92) * wrap * 0.72) + sub * 0.4;
-        vec3 h = normalize(v + normalize(vec3(0.25, 0.9, 0.35)));
-        col += vec3(0.09) * pow(clamp(dot(n, h), 0.0, 1.0), 22.0);
-        // nails: an oval on the back of each fingertip
-        vec2 q = vec2(vTip.x / 0.0046, (vTip.z + 0.0030) / 0.0062);
-        float nail = (1.0 - smoothstep(0.86, 1.0, pow(pow(abs(q.x), 2.6) + pow(abs(q.y), 2.6), 0.385))) * smoothstep(0.0015, 0.003, vTip.y);
-        col = mix(col, (skin * 0.72 + vec3(0.32, 0.23, 0.22)) * (amb * 0.8 + wrap * 0.75) + 0.16 * pow(clamp(dot(n, h), 0.0, 1.0), 60.0), nail * 0.8);
-        col += uTint * pow(1.0 - nv, 3.0) * 0.16;      // the sky's colour round the edge
-        gl_FragColor = vec4(seaFog(col, vW), cuff());
-      }`,
     glass: /* glsl */ `
       void main() {
         vec3 n = normalize(vN), v = normalize(cameraPosition - vW);
@@ -107,10 +90,10 @@ export function createHands(ctx) {
       }`,
   };
   const uniforms = Object.assign({
-    uTime: ctx.uTime, uTint: { value: new THREE.Color(0.9, 0.93, 1) }, uSkin: { value: new THREE.Color(0.78, 0.59, 0.47) },
+    uTime: ctx.uTime, uTint: { value: new THREE.Color(0.9, 0.93, 1) },
   }, ctx.skyUniforms);
   const mats = {};
-  for (const k of HAND_STYLES) {
+  for (const k of PLAIN) {
     mats[k] = new THREE.ShaderMaterial({
       uniforms: Object.assign({ uGrow: { value: k === 'real' ? 0.0025 : 0 } }, uniforms),
       vertexShader, fragmentShader: fragHead + FRAG[k], transparent: true, depthWrite: false,
@@ -122,7 +105,7 @@ export function createHands(ctx) {
   }
   // depth first, so only the outermost surface draws and things behind a hand stay behind it
   const depthMat = new THREE.ShaderMaterial({
-    uniforms: Object.assign({ uGrow: { value: 0 } }, uniforms), vertexShader, colorWrite: false,
+    uniforms: Object.assign({ uGrow: { value: 0 } }, uniforms), vertexShader, colorWrite: false, transparent: true,      // drawn in turn, after the sky and water, so those show through glass
     fragmentShader: 'varying float vWrist; void main() { if (vWrist > 0.0) discard; gl_FragColor = vec4(0.0); }',
   });
 
@@ -150,7 +133,7 @@ export function createHands(ctx) {
     }
     geo.setAttribute('aTip', new THREE.BufferAttribute(tip, 3));
     geo.setAttribute('aWrist', new THREE.BufferAttribute(wr, 1));
-    mesh.material = mat || mats[api.style];
+    mesh.material = mat || mats[api.style] || mats.stars;
     mesh.frustumCulled = false;
     mesh.renderOrder = 14;
     const depth = new THREE.SkinnedMesh(geo, depthMat);
@@ -181,14 +164,24 @@ export function createHands(ctx) {
     for (const k in bones) rest[k] = { p: bones[k].position.clone(), q: bones[k].quaternion.clone() };
     const span = {};
     for (const k in NEXT) span[k] = rest[k].p.distanceTo(rest[NEXT[k]].p);
-    return { group, mesh, depth, bones, rest, thick, span, wide: {}, long: {}, all: 1, seen: 0 };
+    return { group, mesh, depth, bones, rest, thick, span, inv, skins: {}, wide: {}, long: {}, all: 1, seen: 0 };
   }
-  api.setStyle = (s) => {
-    if (!mats[s]) return;
-    api.style = s;
-    for (const side of ['left', 'right']) if (hands[side]) hands[side].mesh.material = mats[s];
-  };
+  const skins = createSkins({ uniforms: Object.assign({ uPulse: ctx.uPulse || { value: 0 } }, uniforms, ctx.lightUniforms), light: ctx.glslLight });
+  function dress(side) {
+    const h = hands[side], s = api.style; if (!h) return;
+    const odd = NOVELTY.includes(s); if (odd && !h.skins[s]) h.group.add(h.skins[s] = skins(s, h, side));
+    for (const k in h.skins) h.skins[k].visible = k === s;
+    h.mesh.visible = h.depth.visible = !odd; if (!odd) h.mesh.material = mats[s];
+  }
+  api.setStyle = (s) => { if (!HAND_STYLES.includes(s)) return; api.style = s; dress('left'); dress('right'); };
   api.nextStyle = () => { api.setStyle(HAND_STYLES[(HAND_STYLES.indexOf(api.style) + 1) % HAND_STYLES.length]); return api.style; };
+  // the look chosen for this place ('room' or 'space'), remembered; next: move on to the one after it
+  api.wear = (place, next = false) => {
+    const list = LOOKS[place], key = `airpinchers.hands.${place}`; let k = null; try { k = localStorage.getItem(key); } catch { /* private window */ }
+    if (!list.includes(k)) k = list[0];
+    if (next) { k = list[(list.indexOf(api.style) + 1) % list.length]; try { localStorage.setItem(key, k); } catch { /* private window */ } }
+    api.setStyle(k); return k;
+  };
   // pos/quat: joint name → where the headset sees it. Returns false if the model can't be shown.
   // rad: joint name → its measured radius. The model takes on your proportions over a second or so:
   // each finger as long and as thick as yours is.
@@ -209,7 +202,9 @@ export function createHands(ctx) {
       const w = finger && h.thick[k] && rad && rad[k] ? clamp(rad[k] / h.thick[k], h.all * 0.88, h.all * 1.35) : h.all;
       h.wide[k] = (h.wide[k] ?? w) + (w - (h.wide[k] ?? w)) * e;
       const s = h.wide[k] * FULLER;
-      h.bones[k].scale.set(s, s, (h.long[k] ?? h.all) * (NEXT[k] ? 1.02 : FULLER));
+      // a slimmer palm, except on the hole your own hand shows through, which has to cover it
+      const slim = api.style !== 'real' && /wrist|metacarpal/.test(k), thumb = k.startsWith('thumb');
+      h.bones[k].scale.set(s * (slim ? (thumb ? 0.93 : 0.89) : 1), s * (slim ? (thumb ? 0.88 : 0.80) : 1), (h.long[k] ?? h.all) * (NEXT[k] ? 1.02 : FULLER));
     }
   }
   const clamp = THREE.MathUtils.clamp;
@@ -275,7 +270,7 @@ export function createHands(ctx) {
     return h;
   }))).then(([left, right]) => ({ left, right }));
   api.tint = (c) => uniforms.uTint.value.copy(c);
-  api.load = Promise.all(['left', 'right'].map((side) => ctx.loader.loadAsync(`./hands/${side}.glb`).then((g) => { hands[side] = build(g); })))
+  api.load = Promise.all(['left', 'right'].map((side) => ctx.loader.loadAsync(`./hands/${side}.glb`).then((g) => { hands[side] = build(g); dress(side); })))
     .then(() => { api.ready = true; }, (e) => { console.warn('hand model not loaded, using the simple hands', e); });
   return api;
 }

@@ -23,23 +23,28 @@ export function createMusic({ quiet = false } = {}) {        // quiet: make no p
     M.period = p; phase = have + e * (same ? 0.12 : 1) - near * p;
   };
 
-  M.connect = () => {
+  // at home: the Mac this page came from. on the website (data-relay): a party's code, passed on by relay/
+  const relay = document.documentElement.dataset.relay; M.online = !!relay; M.code = null;
+  M.hangUp = () => { const ws = M.ws; M.ws = null; M.code = null; if (ws) { M.onclose?.(); ws.close(); } };
+  M.connect = (code = M.code) => {
+    if (relay) { if (!code) return; if (code !== M.code) M.hangUp(); M.code = code; }
     if (document.documentElement.hasAttribute('data-alone')) return;      // on a website there is no Mac to listen to, and nothing is sent anywhere
-    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`); M.ws = ws;
+    const ws = new WebSocket(relay ? `${relay}/${code}` : `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`); M.ws = ws;
     ws.onopen = () => { ws.send(JSON.stringify({ type: 'register', role: 'player' })); M.onopen?.(); };
     ws.onmessage = (ev) => {
       let m; try { m = JSON.parse(ev.data); } catch { return; }
-      if (m.type === 'play') return M.onplay?.(m);
+      if (M.ws !== ws) return;
+      if (m.type === 'play') return M.onplay?.(m); if (m.type === 'rtc') return M.onrtc?.(m); if (m.type === 'hall') return M.onhall?.(m);
       if (typeof m.bass !== 'number') return;
       raw = m; last = now();
       if (m.beat > 0.99 && wasBeat < 0.9) M.kick = 1;
       if (m.tempo) M.tempo(m.tempo, last);
       wasBeat = m.beat;
     };
-    ws.onclose = () => { M.onclose?.(); setTimeout(M.connect, 1800); };
+    ws.onclose = () => { if (M.ws !== ws) return; M.onclose?.(); setTimeout(() => { if (M.ws === ws) M.connect(); }, 1800); };
     ws.onerror = () => ws.close();
   };
-  M.tell = (event, o = {}) => { if (M.ws?.readyState === 1) M.ws.send(JSON.stringify({ type: 'telemetry', event, ...o })); };
+  M.tell = (event, o = {}) => { if (!relay && M.ws?.readyState === 1) M.ws.send(JSON.stringify({ type: 'telemetry', event, ...o })); };
 
   let ticked = 0, heard = 0; M.ext = null;
   M.update = (dt) => {

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { createHands } from '../hands.js?v=11';
-import { createMusic } from '../play/music.js?v=6';
+import { createHands } from '../hands.js?v=13';
+import { createMusic } from '../play/music.js?v=7';
 import { createGestures } from '../play/gestures.js?v=3';
 import { noiseTexture, createHole, RS } from '../play/hole.js?v=4';
 import { createLumps, createSky } from '../play/light.js?v=5';
@@ -13,7 +13,7 @@ import { createRoom, NO } from './room.js?v=7';
 import { createFluid, createDome, seeSky } from './fluid.js?v=3';
 import { createClouds } from './clouds.js?v=6';
 import { createBeads } from './beads.js?v=5';
-import { createShelf } from './shelf.js?v=2';
+import { createShelf } from './shelf.js?v=6';
 import { createOddLook } from './oddlook.js?v=4';
 import { createMilk } from './milk.js?v=3';
 
@@ -36,7 +36,9 @@ const W = createWorld((Math.random() * 1e9) | 0), S = W.S;
 const SKIES = [['#1b3a6e', '#6e3560'], ['#124a5c', '#5a3f9a'], ['#4a2a70', '#1c5a7a'], ['#1c5a48', '#7a5a30']].map(([a, b]) => ({ gasA: C(a), gasB: C(b) })); let skyN = 0; sky.paint(SKIES[0], 0); sky.step(9, camera.position);
 
 // ---- hands -------------------------------------------------------------------------------------
-const model = createHands({ THREE, loader: { loadAsync: (u) => new GLTFLoader().loadAsync(u.replace('./hands/', '../hands/')) }, parent: scene, reflect() {}, uTime, skyUniforms: {}, glslMdSky: 'vec3 mdSky(vec3 d) { return vec3(0.05, 0.07, 0.14); } vec3 seaFog(vec3 c, vec3 w) { return c; }' });
+// the hands catch the light of the suns you make
+const handLight = `uniform vec4 uLp[${NL}]; uniform vec3 uLc[${NL}]; vec3 handLight(vec3 p, vec3 n) { vec3 s = vec3(0.0); for (int i = 0; i < ${NL}; i++) { if (uLc[i].r + uLc[i].g + uLc[i].b < 0.002) continue; vec3 q = uLp[i].xyz - p; float d = dot(q, q); s += uLc[i] * clamp(dot(n, q / sqrt(d)) * 0.8 + 0.2, 0.0, 1.0) / (0.10 + d * 1.9); } return min(s * 0.55, vec3(1.6)); }`;
+const model = createHands({ glslLight: handLight, lightUniforms: { uLp: L.uLp, uLc: L.uLc }, uPulse: uKick, THREE, loader: { loadAsync: (u) => new GLTFLoader().loadAsync(u.replace('./hands/', '../hands/')) }, parent: scene, reflect() {}, uTime, skyUniforms: {}, glslMdSky: 'vec3 mdSky(vec3 d) { return vec3(0.05, 0.07, 0.14); } vec3 seaFog(vec3 c, vec3 w) { return c; }' });
 const moves = { punch: 0, chop: 0, palm: 0 }, gest = createGestures((s) => { moves[s.kind]++; W.strike(s); });
 gest.toward = (p, h) => { const d = [p[0] - h[0], (p[1] - h[1]) * 0.6, p[2] - h[2]], l = Math.hypot(...d) || 1; return d.map((x) => x / l); };
 const inv = new THREE.Matrix4(), tv = new THREE.Vector3(), toStage = (v) => tv.set(v.x, v.y, v.z).applyMatrix4(inv).toArray(), head = new THREE.Vector3(0, 1.35, 0.55), headDir = new THREE.Vector3(0, 0, -1); let headS = [0, 1.35, 0.55], testHands = null;
@@ -58,7 +60,10 @@ function readHands(frame, dt) {
 }
 
 // ---- your room or space: one session, one world, the walls fade --------------------------------------
-let space = 1, spaceNow = 1, session = null; const setSpace = (s) => { space = s; model.setStyle(s ? 'stars' : 'real'); music.tell('cosmos_space', { space: s }); }; setSpace(1);
+let space = 1, spaceNow = 1, session = null; const setSpace = (s) => { space = s; wear(); music.tell('cosmos_space', { space: s }); };
+// how your hands look: one choice for space and one for the room, remembered (hands.js)
+function wear(next) { const k = model.wear(space ? 'space' : 'room', next); if (next) music.tell('cosmos_hands', { look: k }); }
+setSpace(1);
 async function enter(inSpace) {
   music.wake(); milk.start(); if (session) { session.end().catch(() => {}); return; } if (!navigator.xr) return; const ar = await navigator.xr.isSessionSupported('immersive-ar').catch(() => false);
   try { session = await navigator.xr.requestSession(ar ? 'immersive-ar' : 'immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'plane-detection', 'mesh-detection'] }); } catch (e) { $('note').textContent = `The headset said no: ${e.message}`; session = null; return; }
@@ -84,7 +89,7 @@ $('ear').onclick = listen;
 // ---- the shelf (shelf.js): left palm to your face ----------------------------------------------------------
 const TONE = [C('#b7a2ff'), C('#6fd0ff'), C('#ff9a70')], miniHoles = [0, 1].map(() => { const h = createHole({ noise, sky: sky.U, see: seeSky(sky.U, fluid, L.uDeepC) }); h.mesh.visible = false; h.mesh.renderOrder = 33; stage.add(h.mesh); h.colors({ hot: C('#fff0d0'), mid: C('#ffb45a'), cool: C('#c8506a') }); return h; });
 const shelf = createShelf({ W, S, gest, lumps: drops, skins: lumps, holes: miniHoles, sparks, model, stage, tell: (e, o) => music.tell(e, o),
-  act: (k) => { if (k === 'space') setSpace(space ? 0 : 1); else if (k === 'sky') milk.next(5); else if (k === 'clear') W.clear(); else if (k === 'ear') { if (ear) deaf(); else listen(); } } });
+  act: (k) => { if (k === 'space') setSpace(space ? 0 : 1); else if (k === 'sky') milk.next(5); else if (k === 'clear') W.clear(); else if (k === 'hand') wear(true); else if (k === 'ear') { if (ear) deaf(); else listen(); } } });
 
 // ---- what just happened, as light, waves, clouds and colour in the sky --------------------------------------------------
 const FIRE = [C('#fff0d0'), C('#ffb45a'), C('#ff6a2a'), C('#c8321a')], tint = (h, s = 0.6, l = 0.6) => new THREE.Color().setHSL(((h % 1) + 1) % 1, s, l, THREE.LinearSRGBColorSpace), water = (h, s, l) => tint(0.47 + 0.42 * (((h % 1) + 1) % 1), s, l), dir = () => { const z = rnd(1, -1), a = rnd(6.283), q = Math.sqrt(1 - z * z); return [Math.cos(a) * q, z, Math.sin(a) * q]; }, pick = (a) => a[(Math.random() * a.length) | 0];
@@ -178,7 +183,7 @@ function frame(ms, xr) {
   let q = 0; for (const w of S.worlds) if (w.sunk && q < 3) { V.set(...w.p).applyMatrix4(stage.matrixWorld); sea.U.uSink.value[q].set(V.x, V.y, V.z, w.r * w.r * 6 * (1 + w.sunk * 0.8)); sea.U.uSinkC.value[q].copy(tint(w.hue, 0.6, 0.5)).multiplyScalar(1.5 * Math.sin(Math.min(1, w.sunk / 9) * 3.14)); q++; } for (; q < 3; q++) sea.U.uSink.value[q].w = 0;
   const hs = ['left', 'right'].map((s) => gest.hands[s]).filter(Boolean); rippleT -= dt; for (const h of hs) if (h.tip[1] < 0.03 && h.tip[1] > -0.25 && rippleT < 0) { rippleT = 0.28; sea.wave(h.tip[0], h.tip[2], 0.22 + Math.min(0.5, Math.hypot(...h.v) * 0.3)); }
   sea.step(); let up = 0; for (const w of S.worlds) if (w.life === 'lift' && up < 2) { V.set(...w.p).applyMatrix4(stage.matrixWorld); sea.U.uLift.value[up++].set(V.x, V.y, V.z, 0.10 * Math.min(1, w.lifeT / 3) * clamp(1.6 - w.p[1], 0.3, 1)); } for (; up < 2; up++) sea.U.uLift.value[up].w = 0;
-  lumps.begin(); drops.begin(); beads.step(S, W.chem.groups, t); shelf.step(dt, t, headS, headDir.toArray(), { space, heard: !!ear || music.live, bass: music.bass, mid: music.mid, treble: music.treble }); oddLook.step(S, W.odd, dt, stage, { lumps: drops, skins: lumps, sparks, head: headS }); drops.end(); for (const w of S.worlds) w.inv = W.odd.inside(w.p)?.law === 'up'; { const q = S.ripple; if (q) { V.set(...q.p).applyMatrix4(stage.matrixWorld); room.U.uGw.value.set(V.x, V.y, V.z, q.t); } else room.U.uGw.value.w = -1; }
+  lumps.begin(); drops.begin(); beads.step(S, W.chem.groups, t); shelf.step(dt, t, headS, headDir.toArray(), { space, hand: model.style, heard: !!ear || music.live, bass: music.bass, mid: music.mid, treble: music.treble }); oddLook.step(S, W.odd, dt, stage, { lumps: drops, skins: lumps, sparks, head: headS }); drops.end(); for (const w of S.worlds) w.inv = W.odd.inside(w.p)?.law === 'up'; { const q = S.ripple; if (q) { V.set(...q.p).applyMatrix4(stage.matrixWorld); room.U.uGw.value.set(V.x, V.y, V.z, q.t); } else room.U.uGw.value.w = -1; }
   // black holes: the light round them is bent, and the liquid sky behind is drawn in
   { const hl = S.worlds.filter((w) => w.star === 3); holes.forEach((h, i) => { const w = hl[i]; h.mesh.visible = !!w; if (!w) return; const U = h.U, k = w.r / 2.6, f = w.feed || 0; h.mesh.position.set(...w.p); U.uRs.value = k; U.uSize.value = 15.4 * k; U.uTime.value += dt * (0.8 + f * 1.5); U.uOut.value += ((8.2 + 3 * f) - U.uOut.value) * dt * 2; U.uHeat.value += (0.42 + 0.9 * f - U.uHeat.value) * dt * 2; U.uKick.value = tide; U.uFlash.value = 0; U.uTilt.value.set(...w.axis).normalize(); h.colors({ hot: FIRE[0], mid: tint(0.075, 0.95, 0.62), cool: tint(0.97 + w.hue * 0.1, 0.6, 0.42) }); }); if (hl.length && (suck -= dt) < 0) { suck = 0.08; for (const w of hl) fluid.pour(fromEye(w.p), FIRE[0], { size: 0.10, amount: 0, push: -3.5 }); } }
   clouds.step(dt, t, { through: W.odd.through, hands: hs, worlds: S.worlds, head: headS, far: space ? 2.4 : 1.9, onSky: (d, c, r) => fluid.pour(d, c, { size: 0.05 + r * 0.45, amount: 0.5, push: 0.6 }), onWorld: (w, c) => { c.getHSL(hslNow); w.hue += (((hslNow.h - w.hue + 1.5) % 1) - 0.5) * 0.35; w.air = Math.min(1, w.air + 0.09); w.wet = Math.min(1, w.wet + 0.03); w.glow = 1; } });
@@ -197,4 +202,4 @@ function frame(ms, xr) {
 renderer.setAnimationLoop(frame);
 addEventListener('error', (e) => music.tell('js_error', { where: 'cosmos', message: String(e.message).slice(0, 300) })); addEventListener('unhandledrejection', (e) => music.tell('js_error', { where: 'cosmos', message: String(e.reason).slice(0, 300) }));
 if (Q.has('mock')) room.mock('./mock.json').then(() => setSpace(0));
-window.__cosmos = { W, S, music, gest, worlds, rubble, sparks, sea, fluid, clouds, holes, oddLook, fans, dome, room, milk, sky, shelf, L, stage, camera, renderer, scene, perf, setSpace, isGas, set hands(h) { testHands = h; }, get bright() { return bright; } };
+window.__cosmos = { W, S, music, gest, worlds, rubble, sparks, sea, fluid, clouds, holes, oddLook, fans, dome, room, milk, sky, shelf, L, stage, camera, renderer, scene, perf, setSpace, model, isGas, set hands(h) { testHands = h; }, get bright() { return bright; } };

@@ -1,11 +1,11 @@
 // The shelf: turn your left palm to your face, as if it were a mirror, and it is there. The top row is small
 // living things to pinch and pull out into the world; rest a finger on one and see-through hands act out how to
-// make it yourself. The bottom row is what is around you: room or space, the sky, listening, starting over.
+// make it yourself. The bottom row is what is around you: room or space, the sky, listening, how your hands look, starting over.
 import * as THREE from 'three';
 
 const C = (h) => new THREE.Color().setStyle(h, THREE.LinearSRGBColorSpace), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), ss = (x, a, b) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, lerp = (a, b, t) => a + (b - a) * t, dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-export const THINGS = ['sun', 'hole', 'gate', 'pulsar', 'bubble'], AROUND = ['space', 'sky', 'ear', 'clear'];
-const SKIN = { sun: C('#ffb45a'), hole: C('#ff8a5a'), gate: C('#9cc8ff'), pulsar: C('#cfe0ff'), bubble: C('#a8ff9c') }, WARM = C('#ffb066'), BLUE = C('#8fc4ff'), PALE = C('#e8f0ff'), RED = C('#ff9a70'), GREY = C('#7f8aa0');
+export const THINGS = ['sun', 'hole', 'gate', 'pulsar', 'bubble'], AROUND = ['space', 'sky', 'ear', 'hand', 'clear'];
+const SKIN = { sun: C('#ffb45a'), hole: C('#ff8a5a'), gate: C('#9cc8ff'), pulsar: C('#cfe0ff'), bubble: C('#a8ff9c') }, WARM = C('#ffb066'), BLUE = C('#8fc4ff'), PALE = C('#e8f0ff'), SKINS = { stars: C('#8a6cff'), real: C('#e8b48c'), monkey: C('#a8683a'), skeleton: C('#efe2c0'), brass: C('#f0b050'), frog: C('#6fe04a'), lava: C('#ff5a1e'), glass: C('#bfe6ff'), outline: C('#6fd0ff') }, RED = C('#ff9a70'), GREY = C('#7f8aa0');
 
 export function createShelf({ W, S, gest, lumps, skins, holes, sparks, model, stage, look, act, tell }) {
   // small copies that only the drawing knows about; the rules never see them
@@ -18,7 +18,7 @@ export function createShelf({ W, S, gest, lumps, skins, holes, sparks, model, st
   const spun = (t, w) => { const a = t * w; return [Math.cos(a) * 0.72, 0.62, Math.sin(a) * 0.72].map((x) => x / 1.14); };
 
   // ---- taking and touching ----
-  W.intercept = (side, h) => { if (side !== 'right' || M.show < 0.6) return null; let b = null, bd = 0.036; for (const k of THINGS) { const d = dist(h.pinchAt, at[k]); if (d < bd) { bd = d; b = k; } } if (!b && recent && now - recent.t < 0.4) b = recent.k; if (b && M.cool <= 0) { M.t = 0; M.cool = 1.6; M.open = false; stop(); tell('cosmos_take', { what: b }); return b; } return base && dist(h.pinchAt, base) < 0.24 ? true : null; };
+  W.intercept = (side, h) => { if (side !== 'right' || M.show < 0.6) return null; let b = null, bd = 0.036; for (const k of THINGS) { const d = dist(h.pinchAt, at[k]); if (d < bd) { bd = d; b = k; } } if (!b && recent && now - recent.t < 0.4) b = recent.k; if (b && M.cool <= 0) { M.t = 0; M.cool = 1.6; M.open = false; stop(); tell('cosmos_take', { what: b }); return b; } return base && dist(h.pinchAt, base) < 0.22 ? true : null; };
 
   M.step = (dt, t, head, dir, state) => {
     now = t; M.extras.length = 0; mini = 0; for (const h of holes) h.mesh.visible = false; for (const w of Object.values(F)) w.ang = (w.ang + w.spin * dt) % 6.283;
@@ -27,7 +27,7 @@ export function createShelf({ W, S, gest, lumps, skins, holes, sparks, model, st
     M.t = ok && M.cool < 1 ? Math.min(0.9, M.t + dt) : Math.max(0, M.t - dt * 2.5); if (M.t > 0.42) { if (!M.open) tell('cosmos_shelf', {}); M.open = true; } else if (M.t < 0.12) M.open = false;
     M.show += ((M.open ? 1 : 0) - M.show) * (1 - Math.exp(-dt * 8)); play(dt, t, head, dir); if (M.show < 0.03) { base = null; return; }
     const f = Math.hypot(dir[0], dir[2]) || 1, r = [-dir[2] / f, 0, dir[0] / f];
-    if (h) { const to = head.map((x, i) => x - h.p[i]), l = Math.hypot(...to) || 1, goal = [h.p[0] + to[0] / l * 0.045, h.p[1] + 0.175, h.p[2] + to[2] / l * 0.045]; if (!base || M.show < 0.12) base = goal; else { const busy = R && dist(R.tip, base) < 0.22, e = 1 - Math.exp(-dt * (busy ? 1.4 : 9)); base = base.map((x, i) => x + (goal[i] - x) * e); } }      // it holds still while the other hand is reaching
+    if (h) { const to = head.map((x, i) => x - h.p[i]), l = Math.hypot(...to) || 1, goal = [h.p[0] + to[0] / l * 0.045, h.p[1] + 0.205, h.p[2] + to[2] / l * 0.045]; if (!base || M.show < 0.12) base = goal; else { const busy = R && dist(R.tip, base) < 0.22, e = 1 - Math.exp(-dt * (busy ? 1.4 : 9)); base = base.map((x, i) => x + (goal[i] - x) * e); } }      // it holds still while the other hand is reaching
     if (!base) return; const s = M.show, lay = (row, y, gap) => row.forEach((k, i) => { const x = (i - (row.length - 1) / 2) * gap; at[k] = [base[0] + r[0] * x, base[1] + y + Math.sin(t * 1.1 + i) * 0.0015, base[2] + r[2] * x]; }); lay(THINGS, 0.034, 0.064); lay(AROUND, -0.034, 0.064);
     // closing the fingers moves the pinch, so what they were on a moment ago is what is meant
     if (R && !R.pinch) { let b = 0.042; for (const k of THINGS) { const d = Math.min(dist(R.pinchAt, at[k]), dist(R.tip, at[k])); if (d < b) { b = d; recent = { k, t }; } } }
@@ -43,6 +43,11 @@ export function createShelf({ W, S, gest, lumps, skins, holes, sparks, model, st
     else if (k === 'space') { if (state.space) for (let i = 0; i < 8; i++) lumps.add(off(((i & 1) - 0.5) * 0.017 + ((i >> 2) - 0.5) * 0.006, (((i >> 1) & 1) - 0.5) * 0.015 + ((i >> 2) - 0.5) * 0.004), 0.0017 * z, WARM, { look: 1, heat: 0.7 }); else { for (let i = 0; i < 9; i++) { const a = i * 2.4 + t * 0.15, q = 0.004 + 0.0014 * i; lumps.add(off(Math.cos(a) * q, Math.sin(a) * q), 0.0010 * z * (1 + (i % 3) * 0.5), PALE, { look: 1, heat: 0.8 }); } } }      // it shows where a touch would take you: the corners of a room, or stars
     else if (k === 'sky') put(F.sky, p, 0.0165 * z, s);
     else if (k === 'ear') for (let i = 0; i < 4; i++) { const v = state.heard ? 0.35 + 0.65 * clamp([state.bass, state.mid, state.treble, state.mid * 0.7][i] * 1.4, 0, 1) : 0.30; lumps.add(off((i - 1.5) * 0.0066, 0), 0.0021 * z, state.heard ? WARM : GREY, { look: 0, heat: state.heard ? 0.8 : 0.1, axis: [0, 1, 0], stretch: 1 + v * 3.2 }); }
+    else if (k === 'hand') {      // a small right hand, wearing what yours wear
+      const c = SKINS[state.hand] || PALE, thin = state.hand === 'outline' || state.hand === 'glass', L = { look: thin ? 4 : 1, heat: thin ? 0.9 : 0.25 };
+      lumps.add(off(0.0007, -0.0062), 0.0072 * z, c, L);
+      for (const [x, y, lean, len] of [[-0.0062, 0.0056, -0.16, 2.3], [-0.0020, 0.0080, -0.04, 2.7], [0.0023, 0.0074, 0.06, 2.5], [0.0062, 0.0048, 0.18, 2.0], [-0.0102, -0.0042, -0.85, 1.9]]) { const m = Math.hypot(lean, 1); lumps.add(off(x, y), 0.0020 * z, c, { ...L, axis: [r[0] * lean / m, 1 / m, r[2] * lean / m], stretch: len }); }
+    }
     else if (k === 'clear') for (let i = 0; i < 10; i++) { const a = i * 0.628 + t * (0.4 + n * 5), q = 0.0125 * (1 - n * 0.9) * (0.7 + 0.3 * (i % 2)); lumps.add(off(Math.cos(a) * q, Math.sin(a) * q), 0.0014 * z, RED, { look: 1, heat: 0.4 + n }); }
   }
 

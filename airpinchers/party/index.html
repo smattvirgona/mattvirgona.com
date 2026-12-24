@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en" data-relay="wss://party.mattvirgona.com" data-short="mattvirgona.com/play">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Air Pinchers: Party</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --ink: #ece6dd; --dim: #a79f95; --line: #33303a; --amber: #f3c48f; }
+  body { margin: 0; background: #0b0c14; color: var(--ink); font: 400 16px/1.5 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 40px 28px 64px; display: grid; gap: 40px; }
+  h1 { font-size: 26px; font-weight: 500; margin: 0; } h2 { font-size: 17px; font-weight: 600; margin: 0 0 10px; } p { margin: 0 0 12px; max-width: 62ch; }
+  .dim { color: var(--dim); font-size: 14.5px; } a { color: var(--amber); }
+  .address { font-size: clamp(24px, 4.6vw, 46px); font-weight: 500; line-height: 1.2; margin: 4px 0 10px; overflow-wrap: anywhere; user-select: all; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 40px; }
+  .seats { display: flex; gap: 14px; flex-wrap: wrap; margin: 0 0 14px; padding: 0; list-style: none; }
+  .seats li { display: flex; align-items: center; gap: 9px; color: var(--dim); } .seats i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--line); box-sizing: border-box; } .seats .in { color: var(--ink); } .seats .in i { background: var(--c); border-color: var(--c); }
+  button { font: inherit; font-weight: 600; cursor: pointer; border-radius: 10px; padding: 10px 16px; background: none; color: var(--amber); border: 1px solid #6b5a45; } button:hover, button:focus-visible { border-color: var(--amber); outline: none; } button.main { background: var(--amber); color: #1a120a; border-color: var(--amber); } button:disabled { opacity: .45; cursor: default; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+  .meters { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; align-items: center; margin-bottom: 14px; } .bar { height: 10px; border-radius: 5px; background: #1c1d29; overflow: hidden; } .bar b { display: block; height: 100%; width: 100%; transform-origin: left; transform: scaleX(0); background: var(--amber); }
+  #dot { width: 14px; height: 14px; border-radius: 50%; background: var(--amber); opacity: .12; }
+  code { font: 14px/1.5 ui-monospace, Menlo, monospace; background: #171823; padding: 2px 6px; border-radius: 5px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; } td, th { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); font-weight: 400; } th { color: var(--dim); } td:first-child { overflow-wrap: anywhere; } td:nth-child(2) { font-variant-numeric: tabular-nums; } tr.now td:first-child { color: var(--amber); }
+  select { font: inherit; background: #171823; color: var(--ink); border: 1px solid var(--line); border-radius: 7px; padding: 4px 8px; } label { display: flex; gap: 8px; align-items: center; }
+  #lost, #rested { color: #ff9a70; }
+  html:not([data-relay]) .online, html[data-relay] .home { display: none; }
+  #signs { display: flex; gap: clamp(12px, 3vw, 28px); margin: 6px 0 8px; } #signs svg { width: clamp(56px, 13vw, 116px); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Air Pinchers: Party</h1>
+  <p id="lost" hidden>No connection just now. This page tries again by itself.</p>
+  <p id="rested" hidden>This party was closed, because nobody had played for half an hour. Reload the page to open it again.</p>
+  <section>
+    <h2>On each headset, open this in the browser</h2>
+    <p class="address" id="address"></p>
+    <p id="moved" hidden>This Mac is on a new network, and the web server does not answer at this address yet. Add it to the first line of addresses in <code>Caddyfile</code> and reload Caddy.</p>
+    <div class="online">
+      <h2 style="margin-top:26px">Then touch these four signs</h2>
+      <div id="signs" role="img"></div><p class="dim" id="words"></p>
+      <div class="row"><button id="copy">Copy a link for friends elsewhere</button><button id="renew">New signs</button><span id="copied" class="dim" aria-live="polite"></span></div>
+      <p class="dim">Up to four can play, in this room or anywhere. Keep this page open. Headsets connect straight to each other when they can, which means those in the same party can see each other's internet address.</p>
+    </div>
+    <p class="dim home">The headsets and this laptop need to be on the same Wi-Fi. The first time, the headset warns that it does not know this address: choose Advanced, then Proceed. Then press In your room or In space, and you are in the same game.</p>
+    <p class="dim">In the same room? Both point with two index fingers and touch fingertips for a second, so the hole sits in the same spot for you both.</p>
+  </section>
+  <div class="cols">
+    <section>
+      <h2>Who is here</h2>
+      <ul class="seats" id="seats"></ul>
+      <p class="dim" id="who"></p>
+      <h2 style="margin-top:22px">Start a game</h2>
+      <div class="row" id="games"><button data-g="feed">Feed</button><button data-g="rally">Rally</button><button data-g="slice">Slice</button><button data-g="lobby">Stop</button></div>
+      <p class="dim">Anyone wearing a headset can start one too.</p>
+    </section>
+    <section>
+      <h2>What the headsets hear</h2>
+      <div class="meters"><span>Bass</span><div class="bar"><b id="m-bass"></b></div><span>Middle</span><div class="bar"><b id="m-mid"></b></div><span>Treble</span><div class="bar"><b id="m-treble"></b></div><span>Beat</span><div class="row" style="margin:0"><i id="dot"></i><span id="bpm" class="dim"></span></div></div>
+      <div class="row"><button id="tap">Tap the beat</button><span class="dim">or press the space bar in time</span></div>
+    </section>
+  </div>
+  <div class="cols">
+    <section>
+      <h2>MIDI</h2>
+      <div class="row"><button id="midi" class="main">Use MIDI</button><span id="midi-note" class="dim"></span></div>
+      <div id="ports"></div>
+      <p class="dim">Low notes move the bass, middle notes the middle, high notes the treble. Kick drums (channel 10, notes 35 and 36) are the beat. If your gear sends MIDI clock, everything follows its tempo.</p>
+      <p class="dim">From Ableton or another program on this Mac: open Audio MIDI Setup, choose Window, Show MIDI Studio, open IAC Driver, tick Device is online, and send your MIDI there. Keep this page open while you play.</p>
+    </section>
+    <section class="home">
+      <h2>OSC</h2>
+      <p>Send to <code id="osc"></code></p>
+      <p class="dim"><code>/bass</code> <code>/mid</code> <code>/treble</code> from 0 to 1, <code>/beat</code> with 1 on each beat, <code>/tempo</code> in beats a minute. This page does not need to stay open for OSC.</p>
+    </section>
+  </div>
+  <section id="heard" hidden>
+    <h2>Controls that have arrived</h2>
+    <p class="dim">Turn a knob or play something, then choose what it should move.</p>
+    <table><thead><tr><th>Name</th><th>Value</th><th>Moves</th></tr></thead><tbody id="rows"></tbody></table>
+  </section>
+  <p class="dim"><a href="../play/">Games</a> · <a href="../">Cosmos</a>, which moves to the same music</p>
+</main>
+<script type="module" src="./party.js?v=2"></script>
+</body>
+</html>

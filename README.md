@@ -15,7 +15,7 @@ The background is `scene.js`: Sandcraft-style voxel country (red sand, a creek, 
 | The moving picture (voxel country, towers, painted trails) | `LOOK` at the top of `scene.js` |
 
 
-`airpinchers/` is a built copy of the Air Pinchers headset toy. Do not edit it here: change it in its own project and run `node tools/build_site.mjs <this folder>/airpinchers`.
+`airpinchers/` is a built copy of the Air Pinchers headset toy. Do not edit it here: change it in its own project and run `node tools/build_site.mjs <this folder>/airpinchers wss://party.mattvirgona.com`. `play/` and `party/` are short addresses that lead into it.
 
 To preview locally:
 

@@ -44,7 +44,7 @@ export function createMusic({ quiet = false } = {}) {        // quiet: make no p
     ws.onclose = () => { if (M.ws !== ws) return; M.onclose?.(); setTimeout(() => { if (M.ws === ws) M.connect(); }, 1800); };
     ws.onerror = () => ws.close();
   };
-  M.tell = (event, o = {}) => { if (!relay && M.ws?.readyState === 1) M.ws.send(JSON.stringify({ type: 'telemetry', event, ...o })); };
+  M.tell = (event, o = {}) => { M.count?.(event, o); if (!relay && M.ws?.readyState === 1) M.ws.send(JSON.stringify({ type: 'telemetry', event, ...o })); };
 
   let ticked = 0, heard = 0; M.ext = null;
   M.update = (dt) => {

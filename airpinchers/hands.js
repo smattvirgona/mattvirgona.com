@@ -2,10 +2,10 @@
 // in a few looks. 'real' cuts a hand-shaped hole so the headset's cameras show your own. The novelty hands
 // (monkey, skeleton and so on) are in handskins.js.
 import { createSkins, NOVELTY } from './handskins.js?v=2';
-const PLAIN = ['stars', 'glass', 'outline', 'real'];
-export const HAND_STYLES = [...PLAIN, ...NOVELTY];
+const PLAIN = ['stars', 'glass', 'outline', 'real'], MIST = 'mist';      // mist: like the bodies of the others (cosmos/people.js), and what everybody starts with
+export const HAND_STYLES = [MIST, ...PLAIN, ...NOVELTY];
 // what can be chosen where: your own hands only show where the cameras do
-export const LOOKS = { room: ['real', 'stars', 'glass', 'outline', ...NOVELTY], space: ['stars', 'glass', 'outline', ...NOVELTY] };
+export const LOOKS = { room: [MIST, 'real', 'stars', 'glass', 'outline', ...NOVELTY], space: [MIST, 'stars', 'glass', 'outline', ...NOVELTY] };
 
 export function createHands(ctx) {
   const THREE = ctx.THREE;
@@ -18,7 +18,7 @@ export function createHands(ctx) {
     for (let i = 0; i < c.length - 1; i++) NEXT[c[i]] = c[i + 1];
   }
   const hands = { left: null, right: null };
-  const api = { style: 'stars', ready: false, hands };
+  const api = { style: MIST, ready: false, hands };
 
   const vertexShader = /* glsl */ `
     #include <common>
@@ -103,6 +103,26 @@ export function createHands(ctx) {
       blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
     });
   }
+  // mist: three soft layers that billow, thickest in the middle, with no edge anywhere. It is drawn after the worlds, so that it
+  // lies over what is behind it and not over what is in front. Moved fast, it trails behind
+  const mist = { uMist: { value: new THREE.Color(0.50, 0.80, 1.0) }, uHere: { value: 0 } };
+  // the same cloud the bodies are made of, if there is one (ctx.vol); else a plainer one, worked out here
+  const light = ctx.glslLight || 'vec3 handLight(vec3 p, vec3 n) { return vec3(0.0); }', cloud = ctx.vol
+    ? 'precision highp sampler3D; uniform sampler3D uVol; vec2 cloud(vec3 p) { vec4 n = textureLod(uVol, p * 5.5 - vec3(0.0, uTime * 0.020, 0.0), 0.0); return vec2(n.r, textureLod(uVol, p * 13.0 + n.rgb * 0.45 - vec3(uTime * 0.012, 0.0, 0.0), 0.0).g); }'
+    : `${fragHead.slice(fragHead.indexOf('float hh('), fragHead.indexOf('float cuff()'))} vec2 cloud(vec3 p) { vec3 q = p * 34.0 + vec3(0.0, uTime * 0.12, 0.0); float w = hn(q); return vec2(w, hn(p * 80.0 + w * 2.4 - vec3(uTime * 0.1, 0.0, 0.0))); }`;
+  const mistMat = (out, thick, go) => new THREE.ShaderMaterial({
+    uniforms: Object.assign({ uGrow: { value: out }, uThick: { value: thick }, uGo: { value: go }, uVol: { value: ctx.vol || null } }, uniforms, mist, ctx.lightUniforms), transparent: true, depthWrite: false,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+    vertexShader: vertexShader.replace('uniform float uGrow;', `uniform float uGrow, uTime; uniform vec3 uGo; ${cloud}`).replace('position + normal * uGrow', 'position + normal * (uGrow + (cloud(position).y - 0.5) * (0.0008 + uGrow * 1.25))').replace('vN = normalize(', 'wp.xyz -= uGo * (0.2 + 1.3 * cloud(position * 1.7 + 3.0).x) * (0.3 + uGrow * 170.0);\n      vN = normalize('),
+    fragmentShader: `varying vec3 vN; varying vec3 vW; varying vec3 vTip; varying float vWrist; varying vec3 vP; uniform float uTime, uHere, uThick; uniform vec3 uMist; ${cloud} ${light}
+      void main() {
+        vec3 n = normalize(vN), v = normalize(cameraPosition - vW); vec2 k = cloud(vP); float nv = max(dot(n, v), 0.0), lump = k.x * 0.55 + k.y * 0.45;
+        float a = smoothstep(0.18, 1.0, nv + (lump - 0.5) * 0.7) * smoothstep(0.10, 0.85, nv) * mix(0.50, 1.10, smoothstep(0.30, 0.68, lump)) * uThick;
+        a *= 1.0 - smoothstep(-0.065, 0.015, vWrist + (lump - 0.5) * 0.08); if (a < 0.004) discard; a = min(a, 0.92);      // and it is gone before the wrist, unevenly
+        vec3 c = mix(uMist * 0.30 + 0.035, uMist * 0.32 + 0.33 + 0.10 * n.y, uHere) * (0.35 + 1.25 * lump);
+        c += handLight(vW, normalize(mix(n, v, 0.35))) * (0.35 + 0.5 * lump); c += (uMist + 0.25) * exp(-dot(vTip, vTip) * 9000.0) * 0.34;      // suns light it, and there is a little light in every fingertip
+        gl_FragColor = vec4((1.0 - exp(-c * 1.35)) * a, a);
+      }` });
   // depth first, so only the outermost surface draws and things behind a hand stay behind it
   const depthMat = new THREE.ShaderMaterial({
     uniforms: Object.assign({ uGrow: { value: 0 } }, uniforms), vertexShader, colorWrite: false, transparent: true,      // drawn in turn, after the sky and water, so those show through glass
@@ -133,7 +153,7 @@ export function createHands(ctx) {
     }
     geo.setAttribute('aTip', new THREE.BufferAttribute(tip, 3));
     geo.setAttribute('aWrist', new THREE.BufferAttribute(wr, 1));
-    mesh.material = mat || mats[api.style] || mats.stars;
+    mesh.material = mat || mats[api.style] || mats.stars; let puff = null; const go = new THREE.Vector3(), own = mat ? null : [mistMat(0.0004, 0.80, go), mistMat(0.0030, 0.50, go), mistMat(0.0085, 0.32, go)];
     mesh.frustumCulled = false;
     mesh.renderOrder = 14;
     const depth = new THREE.SkinnedMesh(geo, depthMat);
@@ -141,6 +161,7 @@ export function createHands(ctx) {
     depth.frustumCulled = false;
     depth.renderOrder = 13;
     mesh.parent.add(depth);
+    if (own) puff = own.slice(1).map((m, i) => { const q = new THREE.SkinnedMesh(geo, m); q.bind(mesh.skeleton, mesh.bindMatrix); q.frustumCulled = false; q.renderOrder = 36.1 + i * 0.1; q.visible = false; mesh.parent.add(q); return q; });
     const group = new THREE.Group();
     group.add(obj);
     group.visible = false;
@@ -164,36 +185,40 @@ export function createHands(ctx) {
     for (const k in bones) rest[k] = { p: bones[k].position.clone(), q: bones[k].quaternion.clone() };
     const span = {};
     for (const k in NEXT) span[k] = rest[k].p.distanceTo(rest[NEXT[k]].p);
-    return { group, mesh, depth, bones, rest, thick, span, inv, skins: {}, wide: {}, long: {}, all: 1, seen: 0 };
+    return { group, mesh, depth, puff, own, go, bones, rest, thick, span, inv, skins: {}, wide: {}, long: {}, all: 1, seen: 0 };
   }
   const skins = createSkins({ uniforms: Object.assign({ uPulse: ctx.uPulse || { value: 0 } }, uniforms, ctx.lightUniforms), light: ctx.glslLight });
   function dress(side) {
     const h = hands[side], s = api.style; if (!h) return;
     const odd = NOVELTY.includes(s); if (odd && !h.skins[s]) h.group.add(h.skins[s] = skins(s, h, side));
     for (const k in h.skins) h.skins[k].visible = k === s;
-    h.mesh.visible = h.depth.visible = !odd; if (!odd) h.mesh.material = mats[s];
+    const m = s === MIST; h.mesh.visible = !odd; h.depth.visible = !odd && !m; for (const q of h.puff) q.visible = m; h.mesh.renderOrder = m ? 36 : 14; if (!odd) h.mesh.material = m ? h.own[0] : mats[s];
   }
   api.setStyle = (s) => { if (!HAND_STYLES.includes(s)) return; api.style = s; dress('left'); dress('right'); };
   api.nextStyle = () => { api.setStyle(HAND_STYLES[(HAND_STYLES.indexOf(api.style) + 1) % HAND_STYLES.length]); return api.style; };
   // chosen before going in, for both places. your own hands can only be for the room
-  api.choose = (k) => { for (const place of ['room', 'space']) if (LOOKS[place].includes(k)) try { localStorage.setItem(`airpinchers.hands.${place}`, k); } catch { /* private window */ } api.setStyle(k); };
+  api.choose = (k) => { mark(); for (const place of ['room', 'space']) if (LOOKS[place].includes(k)) try { localStorage.setItem(`airpinchers.hands.${place}`, k); } catch { /* private window */ } api.setStyle(k); };
+  // until the mist came, stars were what everybody had without choosing: whoever still has them gets the mist, once
+  const chose = () => { try { return localStorage.getItem('airpinchers.hands.v') === '2'; } catch { return false; } }, mark = () => { try { localStorage.setItem('airpinchers.hands.v', '2'); } catch { /* private window */ } };
   // the look chosen for this place ('room' or 'space'), remembered; next: move on to the one after it
   api.wear = (place, next = false) => {
     const list = LOOKS[place], key = `airpinchers.hands.${place}`; let k = null; try { k = localStorage.getItem(key); } catch { /* private window */ }
-    if (!list.includes(k)) k = list[0];
-    if (next) { k = list[(list.indexOf(api.style) + 1) % list.length]; try { localStorage.setItem(key, k); } catch { /* private window */ } }
+    if (!list.includes(k) || (k === 'stars' && !next && !chose())) k = list[0];
+    if (next) { k = list[(list.indexOf(api.style) + 1) % list.length]; mark(); try { localStorage.setItem(key, k); } catch { /* private window */ } }
     api.setStyle(k); return k;
   };
   // pos/quat: joint name → where the headset sees it. Returns false if the model can't be shown.
   // rad: joint name → its measured radius. The model takes on your proportions over a second or so:
   // each finger as long and as thick as yours is.
   function fit(h, pos, rad) {
+    // mist is exactly as big as your hand: what billows lies outside it. The solid ones are a little fuller, to cover yours
+    const m = api.style === MIST, full = m ? 1 : FULLER;
     const e = h.seen < 20 ? 0.3 : 0.03;
     h.seen++;
     let sum = 0, cnt = 0;
     for (const k in h.bones) {
       if (h.span[k]) {
-        const l = clamp(pos[k].distanceTo(pos[NEXT[k]]) / h.span[k], 0.7, 1.5);
+        const l = clamp(pos[k].distanceTo(pos[NEXT[k]]) / h.span[k], 0.5, 1.6);      // from a small child's hand to a very large one
         h.long[k] = (h.long[k] ?? l) + (l - (h.long[k] ?? l)) * e;
         sum += h.long[k]; cnt++;
       }
@@ -203,13 +228,13 @@ export function createHands(ctx) {
       const finger = !/wrist|metacarpal/.test(k);
       const w = finger && h.thick[k] && rad && rad[k] ? clamp(rad[k] / h.thick[k], h.all * 0.88, h.all * 1.35) : h.all;
       h.wide[k] = (h.wide[k] ?? w) + (w - (h.wide[k] ?? w)) * e;
-      const s = h.wide[k] * FULLER;
+      const s = h.wide[k] * full;
       // a slimmer palm, except on the hole your own hand shows through, which has to cover it
       const slim = api.style !== 'real' && /wrist|metacarpal/.test(k), thumb = k.startsWith('thumb');
-      h.bones[k].scale.set(s * (slim ? (thumb ? 0.93 : 0.89) : 1), s * (slim ? (thumb ? 0.88 : 0.80) : 1), (h.long[k] ?? h.all) * (NEXT[k] ? 1.02 : FULLER));
+      h.bones[k].scale.set(s * (slim && !m ? (thumb ? 0.93 : 0.89) : 1), s * (slim ? (m ? 0.92 : thumb ? 0.88 : 0.80) : 1), (h.long[k] ?? h.all) * (NEXT[k] ? 1.02 : m ? 1.04 : FULLER));
     }
   }
-  const clamp = THREE.MathUtils.clamp;
+  const clamp = THREE.MathUtils.clamp, TMP = new THREE.Vector3();
   api.pose = (side, pos, quat, rad = null) => {
     const h = hands[side];
     if (!h) return false;
@@ -219,6 +244,8 @@ export function createHands(ctx) {
       b.position.copy(pos[k]);
       b.quaternion.copy(quat[k]);
     }
+    // the mist lags behind the hand: how far it has gone lately, in metres
+    const w = pos.wrist, t = uniforms.uTime.value, dt = clamp(t - (h.at ?? t), 0, 0.1); if (h.last && h.group.visible && dt > 0) { TMP.subVectors(w, h.last).multiplyScalar(0.030 / dt).clampLength(0, 0.045); h.go.lerp(TMP, 1 - Math.exp(-dt * 7)); } else if (!h.group.visible) h.go.set(0, 0, 0); (h.last ||= new THREE.Vector3()).copy(w); h.at = t;
     fit(h, pos, rad);
     h.group.visible = true;
     return true;
@@ -276,6 +303,8 @@ export function createHands(ctx) {
     };
     return h;
   }))).then(([left, right]) => ({ left, right }));
+  // the colour of the mist, and how much of it hangs in a real room (0 in space)
+  api.mist = (c, here = 0) => { mist.uMist.value.lerp(c, 0.05); mist.uHere.value = here; };
   api.tint = (c) => uniforms.uTint.value.copy(c);
   api.load = Promise.all(['left', 'right'].map((side) => ctx.loader.loadAsync(`./hands/${side}.glb`).then((g) => { hands[side] = build(g); dress(side); })))
     .then(() => { api.ready = true; }, (e) => { console.warn('hand model not loaded, using the simple hands', e); });

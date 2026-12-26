@@ -55,7 +55,7 @@ export function createHole({ noise, sky, scale = 1, bare = false, see = null }) 
   table ??= lightTable();
   const U = {
     uTab: { value: table }, uNoise: { value: noise }, uTime: { value: 0 }, uSpin: { value: 1 }, uHeat: { value: 0.6 }, uOut: { value: 9 }, uIn: { value: 3 }, uRs: { value: RS * scale },
-    uKick: { value: 0 }, uFlash: { value: 0 }, uFade: { value: 1 }, uHot: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uCool: { value: new THREE.Color() },
+    uKick: { value: 0 }, uFlash: { value: 0 }, uGas: { value: 1 }, uFade: { value: 1 }, uHot: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uCool: { value: new THREE.Color() },
     uTilt: { value: new THREE.Vector3(0, 1, 0) }, uSize: { value: 0.60 * scale }, uMark: { value: 0 }, uSkyMix: sky.uSkyMix, uSkyA: sky.uSkyA, uSkyB: sky.uSkyB, uSpace: bare ? { value: 0 } : sky.uSpace,
   };
   if (see) Object.assign(U, see.uniforms);
@@ -73,7 +73,7 @@ export function createHole({ noise, sky, scale = 1, bare = false, see = null }) 
     fragmentShader: /* glsl */ `
       varying vec3 vW; varying vec3 vC;
       uniform sampler2D uTab, uNoise, uSkyA, uSkyB;
-      uniform float uTime, uSpin, uHeat, uOut, uIn, uRs, uKick, uFlash, uFade, uMark, uSkyMix, uSpace;
+      uniform float uTime, uSpin, uHeat, uOut, uIn, uRs, uKick, uFlash, uFade, uMark, uSkyMix, uSpace, uGas;
       uniform vec3 uHot, uMid, uCool, uTilt;
       const float PI = 3.14159265;
       ${see ? see.glsl : `vec3 sky(vec3 d) { vec2 q = vec2(atan(d.x, d.z) / (2.0 * PI) + 0.5, asin(clamp(d.y, -1.0, 1.0)) / PI + 0.5);
@@ -91,7 +91,7 @@ export function createHole({ noise, sky, scale = 1, bare = false, see = null }) 
         n = smoothstep(0.26, 0.80, n);
         float body = smoothstep(0.0, 0.07, t) * pow(1.0 - t, 1.35);
         float ring = exp(-pow((t - 0.045) * 26.0, 2.0));                    // the bright inner lip
-        float dens = body * (0.18 + 1.05 * n * n) + ring * 0.30;
+        float dens = (body * (0.18 + 1.05 * n * n) + ring * 0.30) * uGas;      // with nothing falling in there is no disc
         // the side coming toward you is brighter, the side going away dimmer
         vec3 go = normalize(cross(uTilt, p));
         float g = 1.0 / (1.0 - 0.42 * sqrt(3.0 / r) * dot(go, toEye)), boost = g * g * sqrt(g);
@@ -124,7 +124,7 @@ export function createHole({ noise, sky, scale = 1, bare = false, see = null }) 
         vec4 fate = texture2D(uTab, vec2(x, 0.5));
         float dark = smoothstep(2.63, 2.57, b);
         // light that just grazes it and goes round more than once: the thin ring
-        float thin = exp(-pow((b - 2.625) * 15.0, 2.0)) * (0.55 + 0.9 * uHeat);
+        float thin = exp(-pow((b - 2.625) * 15.0, 2.0)) * (0.55 + 0.9 * uHeat) * (0.22 + 0.78 * uGas);
         vec3 ringc = mix(uMid, uHot, 0.7) * thin * (0.8 + 0.6 * uKick);
         vec4 bg = vec4(0.0, 0.0, 0.0, dark);
         if (uSpace > 0.01 && dark < 0.99) {                                 // the sky behind it, bent
@@ -134,7 +134,7 @@ export function createHole({ noise, sky, scale = 1, bare = false, see = null }) 
         acc += (1.0 - acc.a) * bg;
         acc.rgb += ringc * (1.0 - acc.a * 0.6 * (1.0 - dark));
         float halo = exp(-max(b - 2.6, 0.0) * 0.55) * (1.0 - dark);
-        acc.rgb += mix(uCool, uMid, 0.5) * halo * (0.05 + 0.10 * uHeat + 0.16 * uKick + uFlash * 0.9);
+        acc.rgb += mix(uCool, uMid, 0.5) * uGas * halo * (0.05 + 0.10 * uHeat + 0.16 * uKick + uFlash * 0.9);
         // how far along: a fine line of light round the rim of the disc
         if (uMark > 0.001) {
           float u = texture2D(uTab, vec2(x, ph / (3.0 * PI))).r, r = u > 0.03 ? 1.0 / u : 99.0;

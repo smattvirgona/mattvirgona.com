@@ -5,19 +5,29 @@ const add = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s]
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), turn = (v, k, a) => { const c = Math.cos(a), s = Math.sin(a); return add(add(mul(v, c), cross(k, v), s), k, dot(k, v) * (1 - c)); };
 export const LAWS = ['back', 'up', 'slow'];      // time runs backwards · gravity turned over, colours too · time crawls
 
-export function createOdd({ S, emit, any, rnd, inHand, chem, weigh, G }) {
-  Object.assign(S, { gates: [], bubbles: [], dark: null, ripple: null, images: [] }); let head = [0, 1.3, 0], look = [0, 0, -1], hands = { left: null, right: null }, law = 0, ringT = 0, blowing = null; const framed = { left: null, right: null }, O = {};
+export function createOdd({ S, emit, any, rnd, inHand, chem, weigh, G, strange = () => {} }) {
+  Object.assign(S, { gates: [], bubbles: [], dark: null, ripple: null, images: [] }); let head = [0, 1.3, 0], look = [0, 0, -1], hands = { left: null, right: null }; const framed = { left: null, right: null }, O = {};
   const part = (h, k) => h?.solid?.find((q) => q.k === k)?.p, live = (w) => !w.gone && !w.sunk;
 
   // ---- wormhole: two mouths. What goes into one comes out of the other, at the same place in it and just as fast
-  O.openGate = (w, l, r) => { S.gates = [l, r].map((p) => ({ id: S.nextId++, p: p.slice(), v: [0, 0, 0], r: 0.105, k: 0, held: null, grip: null, seed: rnd(0, 9) })); S.gates[0].held = 'left'; S.gates[1].held = 'right'; w.gone = true; emit('gate', { p: w.p, a: l, b: r }); };
+  // How the hands pull a black hole in two decides what kind of wormhole it becomes, and what that does to life. A plain, straight pull
+  // makes a plain one. Each of the others is somebody's real idea of what one could be:
+  // twin: twisted like a Moebius strip, it turns what goes through into its mirror image. echo: one mouth is older than the other. maybe: its
+  // mouths are entangled. lift: what holds it open pushes instead of pulls, and some of that sticks. fold: space stays bent round what came through
+  // twin: turned like a wheel. echo: slowly. maybe: apart, together, and apart again. lift: raised. fold: one hand toward you, one away
+  O.pulling = (w, l, r, dt) => {
+    const d = sub(r, l), span = len(d), a = unit(d), f = unit([w.p[0] - head[0], 0, w.p[2] - head[2]]), tilt = Math.abs(a[1]), deep = Math.abs(dot(a, f)), P = w.pull ??= { t: 0, y: w.p[1], span, tilt, deep, far: 0, again: 0, kind: 'plain' };
+    const out = span - P.span; if (out > 0.025) P.t += dt; P.far = Math.max(P.far, out); if (P.far > 0.06 && out < P.far * 0.45) P.again = 1;
+    const kind = tilt > 0.70 && P.tilt < 0.5 ? 'twin' : w.p[1] - P.y > 0.16 ? 'lift' : deep > 0.75 && P.deep < 0.5 ? 'fold' : P.again ? 'maybe' : P.t > 3.2 ? 'echo' : 'plain'; if (kind !== P.kind) { P.kind = kind; emit('shaping', { p: w.p, r: w.r, id: w.id, kind }); } return kind;
+  };
+  O.openGate = (w, l, r, odd = 'plain') => { S.gates = [l, r].map((p) => ({ id: S.nextId++, odd, p: p.slice(), v: [0, 0, 0], r: 0.105, k: 0, held: null, grip: null, seed: rnd(0, 9) })); S.gates[0].held = 'left'; S.gates[1].held = 'right'; w.gone = true; emit('gate', { p: w.p, a: l, b: r, odd }); };
   O.closeGate = () => { for (const g of S.gates) emit('gateshut', { p: g.p }); S.gates = []; };
   const far = (g) => S.gates[0] === g ? S.gates[1] : S.gates[0];
   // where a point really is, if it has been put into a mouth
   O.through = (p, slack = 1) => { for (const g of S.gates) if (g.k > 0.6 && dist(p, g.p) < g.r * 0.92 * slack) return add(far(g).p, sub(p, g.p)); return null; };
   function pass(x, r = 0) {        // things that fly in come out on the far side of the other mouth
     if (x.held?.length || x.palm || (x.held && !Array.isArray(x.held))) return; x.gated = Math.max(0, (x.gated || 0) - 1); if (x.gated) return;
-    for (const g of S.gates) { if (g.k < 0.6) continue; const d = sub(x.p, g.p), l = len(d); if (l > g.r * 0.9 || dot(x.v, d) > 0.02) continue; const o = far(g), v = len(x.v) > 0.12 ? x.v : mul(unit(sub(mul(d, -1), [0, 0, 0])), 0.25); x.p = add(o.p, unit(v), o.r + r + 0.02); x.v = v.slice(); x.gated = 40; x.hist = null; x.loop = null; emit('passed', { p: g.p, to: o.p, r, hue: x.hue }); return; }
+    for (const g of S.gates) { if (g.k < 0.6) continue; const d = sub(x.p, g.p), l = len(d); if (l > g.r * 0.9 || dot(x.v, d) > 0.02) continue; const o = far(g), v = len(x.v) > 0.12 ? x.v : mul(unit(sub(mul(d, -1), [0, 0, 0])), 0.25); x.p = add(o.p, unit(v), o.r + r + 0.02); x.v = v.slice(); x.gated = 40; x.hist = null; x.loop = null; emit('passed', { p: g.p, to: o.p, r, hue: x.hue }); if (x.life) strange(x, g.odd); return; }
   }
   // a hand that reaches in is, from there on, on the other side: it touches and pinches what is over there
   O.hands = (hs, h0, dir) => {
@@ -46,14 +56,7 @@ export function createOdd({ S, emit, any, rnd, inHand, chem, weigh, G }) {
     if (best) framed[side] = { w: best, t: S.t };
   }
 
-  // ---- bubbles: a ring of thumbs and forefingers, drawn apart, blows one ----
-  function blow(dt) {
-    const L = hands.left, R = hands.right, a = part(L, 'index-finger-tip'), b = part(R, 'index-finger-tip'), c = part(L, 'thumb-tip'), d = part(R, 'thumb-tip');
-    if (!a || !b || !c || !d) { if (blowing) blowing.grow = 0; blowing = null; ringT = 0; return; } const top = dist(a, b), low = dist(c, d), open = Math.min(dist(a, c), dist(b, d)), mid = mix(mix(a, b, 0.5), mix(c, d, 0.5), 0.5);
-    if (!blowing) { ringT = top < 0.034 && low < 0.040 && open > 0.045 ? ringT + dt : Math.max(0, ringT - dt * 1.5); if (ringT > 0.35) { if (S.bubbles.length >= 2) S.bubbles.shift(); blowing = { id: S.nextId++, p: mid, v: [0, 0, 0], r: 0.03, law: LAWS[law++ % LAWS.length], age: 0, held: null, grow: 1, seed: rnd(0, 9) }; S.bubbles.push(blowing); ringT = 0; emit('bubble', { p: mid, law: blowing.law }); } return; }
-    const span = (top + low) / 2; if (L.pinch || R.pinch || !S.bubbles.includes(blowing) || (blowing.age > 0.6 && span < 0.05) || span > 0.72 || (blowing.age > 1.2 && len(sub(L.v, R.v)) < 0.05 && span > 0.12)) { blowing.grow = 0; blowing = null; return; }
-    blowing.p = mix(blowing.p, mid, 1 - Math.exp(-dt * 16)); blowing.r += (clamp(span * 0.52, 0.03, 0.30) - blowing.r) * (1 - Math.exp(-dt * 7)); blowing.v = [0, 0, 0];
-  }
+  // ---- pocket universes: only taken ready-made out of the water (shelf.js), so that none is there by accident ----
   O.inside = (p) => S.bubbles.find((b) => !b.grow && dist(p, b.p) < b.r) || null;
 
   // ---- how fast time goes for something: slow in a crawling bubble, slower the nearer a black hole ----
@@ -97,7 +100,9 @@ export function createOdd({ S, emit, any, rnd, inHand, chem, weigh, G }) {
 
   O.gravityWave = (p, k = 1) => { S.ripple = { p: p.slice(), t: 0, k }; };
   O.step = (dt) => {
-    for (const s of ['left', 'right']) frame(s); blow(dt); dark(dt);
+    for (const s of ['left', 'right']) frame(s); dark(dt);
+    // a world carried through by hand has gone through as well
+    for (const w of S.worlds) { const s = w.held?.[0], q = s && O.reach?.[s], over = q ? 1 : 0; if (!s) { w.over = undefined; continue; } if (w.over !== undefined && w.over !== over && w.held.length === 1 && S.gates.length) { emit('passed', { p: S.gates[0].p, to: S.gates[1].p, r: w.r, hue: w.hue }); if (w.life) strange(w, S.gates[0].odd); } w.over = over; }
     for (const g of S.gates) { g.k += (1 - g.k) * (1 - Math.exp(-dt * 1.6)); const h = g.held && hands[g.held]; if (g.held && !h?.pinch) g.held = null; if (h && g.held) { g.grip ??= sub(g.p, h.pinchAt); const was = g.p; g.p = mix(g.p, add(h.pinchAt, g.grip), 1 - Math.exp(-dt * 18)); g.v = mul(sub(g.p, was), 1 / Math.max(dt, 1e-3)); } else { g.v = mul(g.v, Math.exp(-dt * 1.6)); g.p = add(g.p, g.v, dt); } g.p[1] = Math.max(g.r + 0.05, g.p[1]); }
     if (S.gates.length === 2) { const [a, b] = S.gates, d = sub(b.p, a.p), l = len(d) || 1, need = a.r + b.r + 0.05; if (l < need) { const o = mul(d, (need - l) / l / 2); a.p = add(a.p, o, -1); b.p = add(b.p, o); } for (const w of S.worlds) if (live(w) && !w.clash && !w.flat && !w.spread) pass(w, w.r); for (const x of [...S.crumbs, ...S.cells, ...S.atoms.filter((q) => !q.bonds.length)]) pass(x, x.r || 0.012); }
     for (const b of S.bubbles) { b.age += dt; if (b.bloom) { b.r += (b.bloom - b.r) * (1 - Math.exp(-dt * 2.2)); if (b.held) b.grip = [0, b.r * 0.9, 0]; if (b.bloom - b.r < 0.003) b.bloom = 0; } const h = b.held && hands[b.held]; if (b.held && !h?.pinch) b.held = null; if (h && b.held) { const was = b.p; b.p = mix(b.p, add(h.pinchAt, b.grip), 1 - Math.exp(-dt * 12)); b.v = mul(sub(b.p, was), 1 / Math.max(dt, 1e-3)); } else if (!b.grow) { b.v = mul(b.v, Math.exp(-dt * 0.8)); b.p = add(b.p, b.v, dt); b.p[1] = Math.max(b.r + 0.05, b.p[1]); }

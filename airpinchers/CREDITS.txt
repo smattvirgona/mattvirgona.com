@@ -8,8 +8,4 @@ MilkDrop 2 Web by Ryan Geiss, Apache 2.0, with parts under BSD 3-Clause and the 
 MilkDrop presets, by their authors, with thanks:
   martin - mandelbox explorer - wreck diver nz+ liquititty
   xtramartin (558)
-  Halfbreak - Plasmic Lava
-  martin - mandelbox explorer - wreck diver nz+ phranq
-  amandio c - typhoon season - shf fab tetragrammaton structure, prime number resonance coriolis, wolfram fractal info xfer
   placebo heal drift backfire
-  stahlregen & EoS + geiss + krash + pieturp + zylot - dandelion (vaque mix)_1

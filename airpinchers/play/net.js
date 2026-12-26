@@ -15,7 +15,7 @@ const short = (o) => JSON.stringify(o, (k, v) => typeof v === 'number' && !Numbe
 
 export function createNet({ W, music, me, onMe, onEvent, onSeat, onMove, onAlign }) {
   const N = { me, on: false, host: true, hostId: null, ids: [], lag: 0, mine: null, tipping: 0, heard: 0 };
-  let want = false, due = 0, out = [], best = 1e9, first = true, still = 0, sum = null, tipDue = 0, at = [0, 0, 0]; const tips = {};
+  let want = false, retry = 0, due = 0, out = [], best = 1e9, first = true, still = 0, sum = null, tipDue = 0, at = [0, 0, 0]; const tips = {};
   const now = () => performance.now() / 1000;
   // online, each other headset is reached directly if it can be. `ways`: how the state goes out, and what has happened since it last did
   const link = music.online ? createLink({ signal: (to, data) => { if (music.ws?.readyState === 1) music.ws.send(JSON.stringify({ type: 'rtc', to, data })); }, hear: (m) => music.onplay(m), changed: (id, open) => { if (open) ways.set(id, { due: 0, out: (ways.get('relay')?.out || []).slice() }); else ways.delete(id); } }) : null, ways = new Map([['relay', { due: 0, out: [] }]]); let alive = 0;
@@ -55,7 +55,8 @@ export function createNet({ W, music, me, onMe, onEvent, onSeat, onMove, onAlign
       else if (was) { best = 1e9; first = true; }
       onSeat(); return;
     }
-    if (m.k === 'full' || m.k === 'none') { want = false; N.refused = m.k; return alone(); }
+    if (m.k === 'none') { N.refused = m.k; clearTimeout(retry); retry = setTimeout(() => { if (want && !N.on) { first = true; send('in'); } }, 2500); return alone(); }      // the laptop is not there just now: asked again until it is
+    if (m.k === 'full') { want = false; N.refused = m.k; return alone(); }
     if (!N.on) return;
     if (m.k === 's' && !N.host && m.from === N.hostId) {
       const s = m.s, d = now() - s.t; if (first || d > best + 0.4) { best = d; first = false; } best = Math.min(best + 0.0004, d);

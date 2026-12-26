@@ -7,7 +7,7 @@
 import { createLink } from '../play/link.js?v=1';
 
 export function createParty({ music, K, begin, people, wish = () => {} }) {
-  const P = { on: false, me: 'me', ids: [], host: null, at: 'ready', info: new Map() }; let want = false, due = 0, alive = 0, call = 0; const put = (o) => { if (music.ws?.readyState === 1) music.ws.send(JSON.stringify(o)); };
+  const P = { on: false, me: 'me', ids: [], host: null, at: 'ready', info: new Map() }; let want = false, retry = 0, due = 0, alive = 0, call = 0; const put = (o) => { if (music.ws?.readyState === 1) music.ws.send(JSON.stringify(o)); };
   const link = music.online ? createLink({ signal: (to, data) => put({ type: 'rtc', to, data }), hear: (m) => music.onplay(m), changed: () => {} }) : null; if (link) music.onrtc = (m) => link.signal(m.from, m.data);
   const others = () => P.ids.filter((x) => x !== P.me), tell = (keep, extra = {}) => { const m = { type: 'play', k: 'h', to: 'all', keep, ...extra }, s = JSON.stringify(m); if (!link) return put(m); const far = others().filter((id) => !link.send(id, s)); if (far.length) put({ ...m, to: far }); }; P.tell = tell;
   const state = (id) => (id === P.me ? (K.on ? 'on' : P.at) : P.info.get(id)?.at), counts = (id) => { const s = state(id); return s === 'on' || s === 'ready' || (s === undefined && K.on && K.order.includes(id)); };
@@ -21,7 +21,8 @@ export function createParty({ music, K, begin, people, wish = () => {} }) {
   music.onopen = () => { if (want) put({ type: 'play', k: 'in', max: 8 }); }; music.onclose = () => { P.on = false; P.ids = []; P.info.clear(); link?.end(); };
   music.onplay = (m) => {
     if (m.k === 'room') { if (!want) return; P.on = true; P.me = m.you; P.ids = m.ids; P.host = m.host; for (const id of [...P.info.keys()]) if (!m.ids.includes(id)) P.info.delete(id); link?.with(m.ids, m.you); people(P.inn(), m.you); return; }
-    if (m.k === 'full' || m.k === 'none') { want = false; return; } if (!P.on) return;
+    if (m.k === 'full') { want = false; return; } if (m.k === 'none') { clearTimeout(retry); retry = setTimeout(() => { if (want && !P.on) put({ type: 'play', k: 'in', max: 8 }); }, 2500); return; }      // the laptop is not there just now: asked again until it is, or until they leave
+    if (!P.on) return;
     if (m.k === 'go') { const mode = { battle: 'battle', share: 'share' }[m.game] || 'together', laptop = !P.ids.includes(m.from); if (laptop) { if (P.lead() === P.me) P.start(mode); else { wish(mode); tell({ m: 'go', mode }); } } else if (K.on) again(); else if (P.lead() === P.me) P.start(mode); return; }      // somebody joining does not change what is going on; the laptop may
     if (m.k !== 'h' || !m.keep) return; const k = m.keep;
     if (k.m === 'here' || k.m === 'sys') { const was = state(m.from); P.info.set(m.from, { at: k.m === 'sys' ? 'on' : k.at === 'line' ? 'line' : 'ready', mark: Array.isArray(k.mark) ? k.mark : null, pos: Array.isArray(k.pos) ? k.pos : null, rid: typeof k.rid === 'string' ? k.rid : null, tips: Array.isArray(k.tips) && k.tips.length === 4 ? k.tips : null, t: performance.now() }); if (state(m.from) !== was) { call = 0; people(P.inn(), P.me); } if (k.m === 'here') return; }

@@ -24,7 +24,7 @@
   #signs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; } #signs button { padding: 0; aspect-ratio: 1; display: grid; place-items: center; } #signs svg { width: 62%; } #hall { min-height: 1.5em; margin: 10px 0 0 !important; }
   #panel { max-height: calc(100vh - 56px); overflow: auto; }
   .nohead { display: none; margin: 0 0 14px; } html.flat .nohead { display: block; } html.flat .go { display: none; } #back { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); } #back[hidden] { display: none; }
-  #beat, #note { font-size: 13px; opacity: .75; margin: 12px 0 0; min-height: 1em; }
+  #beat, #note, #counts { font-size: 13px; opacity: .75; margin: 12px 0 0; min-height: 1em; } #counts button { background: none; border: 0; padding: 2px; color: #f3c48f; text-decoration: underline; border-radius: 4px; }
 </style>
 <script type="importmap">{ "imports": { "three": "../vendor/three/build/three.module.js", "three/addons/": "../vendor/three/jsm/" } }</script>
 </head>
@@ -44,8 +44,8 @@
   </div>
   <p class="more"><span class="home">More than one headset? Open this page on each and you are in the same game.</span> In the same room, both point with two index fingers and touch fingertips for a second: the hole then sits in the same spot for you both.</p>
   <p class="more"><a style="color:#f3c48f" href="../">Cosmos</a> · <a style="color:#f3c48f" href="../party/">Party page for the laptop: who is here, MIDI and OSC</a></p>
-  <p id="beat"></p><p id="note"></p>
+  <p id="beat"></p><p id="note"></p><p id="counts" hidden></p>
 </div>
-<script type="module" src="./main.js?v=25"></script>
+<script type="module" src="./main.js?v=38"></script>
 </body>
 </html>

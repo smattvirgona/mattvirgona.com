@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { createHands } from '../hands.js?v=15';
+import { createHands } from '../hands.js?v=17';
 import { createWorld, GAMES } from './sim.js?v=6';
-import { createMusic } from './music.js?v=10';
-import { createHole, noiseTexture } from './hole.js?v=3';
+import { createMusic } from './music.js?v=11';
+import { createCounts } from '../counts.js?v=1';
+import { createHole, noiseTexture } from './hole.js?v=5';
 import { createStreaks, createTrails, createLumps, createSky } from './light.js?v=4';
 import { createGestures } from './gestures.js?v=2';
-import { createNet } from './net.js?v=4';
-import { createSounds } from '../sounds.js?v=1';
+import { createNet } from './net.js?v=5';
+import { createSounds } from '../sounds.js?v=11';
 import { createLabel } from './label.js?v=1';
 import { createBot } from './bot.js?v=2';
 
@@ -102,6 +103,7 @@ renderer.domElement.addEventListener('pointermove', (e) => { mouse.on = true; mo
 renderer.domElement.addEventListener('pointerdown', (e) => { music.wake(); if (e.button === 2) mouse.fist = true; else mouse.down = true; });
 addEventListener('pointerup', () => { mouse.down = mouse.fist = false; }); renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 navigator.xr?.isSessionSupported?.('immersive-vr').then((ok) => document.documentElement.classList.toggle('flat', !ok)).catch(() => {}); if (!navigator.xr) document.documentElement.classList.add('flat');
+const counts = createCounts({ relay: document.documentElement.dataset.relay, version: +(new URL(import.meta.url).searchParams.get('v') || 0), place: 'games' }); music.count = counts.note; counts.line($('counts')); (navigator.xr?.isSessionSupported?.('immersive-vr') || Promise.resolve(false)).catch(() => false).then((ok) => counts.opened(ok));
 for (const b of document.querySelectorAll('[data-game]')) b.onclick = () => { music.wake(); net.start(b.dataset.game); };
 addEventListener('keydown', (e) => { const g = { 1: 'feed', 2: 'rally', 3: 'slice', 0: 'lobby' }[e.key]; if (g) { music.wake(); net.start(g); } if (e.key === 'v') setSpace(space ? 0 : 1); if (e.key === 'h') $('panel').classList.toggle('off'); });
 
@@ -279,9 +281,11 @@ function frame(ms, xr) {
   // if the headset falls behind, the river thins before anything else does
   const cpu = performance.now() - t0; perf.cpu += (cpu - perf.cpu) * 0.05; perf.max = Math.max(perf.max, cpu); perf.n++;
   if (ms - perf.at > 1000) { perf.fps = perf.n * 1000 / (ms - perf.at); perf.at = ms; perf.n = 0; if (session) { const hz = session.frameRate || 72; slow = perf.fps < hz * 0.82 ? slow + 1 : Math.max(0, slow - 0.5); if (slow > 5) { want = Math.max(1100, want * 0.88); slow = 1; } else if (!slow) want = Math.min(1900, want + 8); } }
-  if (ms - lastTell > 3500) { lastTell = ms; if (session) music.tell('play_status', { game: S.game, phase: S.phase, space, fps: +perf.fps.toFixed(1), dropped: perf.drop, rate: session.frameRate || 0, cpuMs: +perf.cpu.toFixed(1), cpuMax: +perf.max.toFixed(1), streaks: streaks.alive, want: Math.round(want), things: S.things.length, score: S.score, round: S.round, hits: S.hits, moves: { ...moves }, hands: ['left', 'right'].filter((s) => gest.hands[s]).length, live: music.live, bpm: Math.round(60 / music.period), sure: +music.sure.toFixed(2), players: net.count(), host: net.host, with: net.with(), lag: +(net.lag * 1000).toFixed(0), look: headDir.toArray().map((x) => +x.toFixed(2)) }); perf.drop = 0; perf.max = 0; $('beat').textContent = music.live ? `Hearing your music · ${Math.round(60 / music.period)} beats a minute` : 'No music playing on the Mac: it keeps its own pulse'; $('note').textContent = net.on && net.ids.length > 1 ? `${net.ids.length} players round the hole` : ''; }
+  if (ms - lastTell > 3500) { lastTell = ms; if (session) music.tell('play_status', { game: S.game, phase: S.phase, space, fps: +perf.fps.toFixed(1), dropped: perf.drop, rate: session.frameRate || 0, cpuMs: +perf.cpu.toFixed(1), cpuMax: +perf.max.toFixed(1), streaks: streaks.alive, want: Math.round(want), things: S.things.length, score: S.score, round: S.round, hits: S.hits, moves: { ...moves }, hands: ['left', 'right'].filter((s) => gest.hands[s]).length, live: music.live, bpm: Math.round(60 / music.period), sure: +music.sure.toFixed(2), players: net.count(), host: net.host, with: net.with(), lag: +(net.lag * 1000).toFixed(0), look: headDir.toArray().map((x) => +x.toFixed(2)) }); perf.drop = 0; perf.max = 0; $('beat').textContent = music.live ? `Hearing your music · ${Math.round(60 / music.period)} beats a minute` : (music.online ? 'No music: it keeps its own pulse' : 'No music playing on the Mac: it keeps its own pulse'); $('note').textContent = net.on && net.ids.length > 1 ? `${net.ids.length} players round the hole` : ''; }
 }
-renderer.setAnimationLoop(frame);
+// one bad moment must not stop everything: three.js only asks for the next picture when this one has come back
+let stumbled = 0; const steady = (...a) => { try { frame(...a); } catch (e) { if (stumbled++ < 5) { console.error('frame', e); music.tell('js_error', { where: 'play', message: `frame: ${e?.message || e}`.slice(0, 300) }); } } };
+renderer.setAnimationLoop(steady);
 addEventListener('error', (e) => music.tell('js_error', { where: 'play', message: String(e.message).slice(0, 300) }));
 addEventListener('unhandledrejection', (e) => music.tell('js_error', { where: 'play', message: String(e.reason).slice(0, 300) }));
 if (Q.has('join')) net.join();                                   // a computer can sit in too

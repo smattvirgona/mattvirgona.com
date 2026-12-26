@@ -3,15 +3,11 @@
 // the gas worlds and suns.
 import * as THREE from 'three';
 
-// chosen by eye from 48 candidates: dark, with light deep inside. See sheet.html
+// the three the user kept on 27 Dec 2026, out of seven; do not add others without asking
 export const PICKS = [
   "martin - mandelbox explorer - wreck diver nz+ liquititty",
   "xtramartin (558)",
-  "Halfbreak - Plasmic Lava",
-  "martin - mandelbox explorer - wreck diver nz+ phranq",
-  "amandio c - typhoon season - shf fab tetragrammaton structure, prime number resonance coriolis, wolfram fractal info xfer",
   "placebo heal drift backfire",
-  "stahlregen & EoS + geiss + krash + pieturp + zylot - dandelion (vaque mix)_1",
 ];
 
 export function createMilk({ w = 512, h = 512, picks = PICKS, tell = () => {} } = {}) {

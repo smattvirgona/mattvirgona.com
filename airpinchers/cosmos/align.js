@@ -67,7 +67,7 @@ export function createPlace({ K }) {
       if (back) { const o = back; if (!K.room) { back = null; base = now; const pairs = o.pairs.map(([p, q]) => [out(base, p), q]); A.back = true; K.settle({ fix: solve(pairs), pairs, mark: o.mark, id: o.id }, null); saved = K.room; return; } back = null; }
       if (!base) base = now; const m = dist(now.p, base.p), t = Math.abs(Math.atan2(Math.sin(now.a - base.a), Math.cos(now.a - base.a))); if (m > 0.015 || t > 0.006) { const was = base; base = now; if (K.room) K.shift((p) => out(now, into(was, p)), m > 0.10 || t > 0.10); } save(); return; }
     if (!K.room || anchor || busy || !frame.createAnchor) return; busy = true; const s = session, c = K.room.fix.at;
-    let made; try { made = frame.createAnchor(new XRRigidTransform({ x: c[0], y: 0, z: c[2] }), ref); } catch { return; }      /* only while this frame lasts */
+    let made; try { made = frame.createAnchor(new XRRigidTransform({ x: c[0], y: 0, z: c[2] }), ref); } catch { setTimeout(() => { busy = false; }, 4000); return; }      /* only while this frame lasts. It is tried again a little later */
     made.then((x) => { if (session !== s) return; anchor = x; const old = read()?.uuid; if (!x.requestPersistentHandle) return; return x.requestPersistentHandle().then((u) => { uuid = u; if (old && old !== u) s.deletePersistentAnchor?.(old)?.catch?.(() => {}); }); }).catch(() => {});      // busy stays: one try is enough
   };
   return A;

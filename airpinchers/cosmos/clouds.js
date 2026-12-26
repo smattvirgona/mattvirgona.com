@@ -1,7 +1,7 @@
 // Gas you can touch: soft clouds, lit by whatever shines near them. Hands push them about. Sent far
 // enough they join the sky and colour it; near a world, they are drawn in and become its air.
 import * as THREE from 'three';
-import { LIGHTS, NL } from './worlds.js?v=11';
+import { LIGHTS, NL } from './worlds.js?v=23';
 
 export function createClouds(parent, L, { vol }, MAX = 84) {
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const mk = () => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); a.setUsage(THREE.DynamicDrawUsage); return a; }, aP = mk(), aC = mk(), aD = mk(); g.setAttribute('aP', aP); g.setAttribute('aC', aC); g.setAttribute('aD', aD); g.instanceCount = 0;
@@ -14,7 +14,7 @@ export function createClouds(parent, L, { vol }, MAX = 84) {
       void main() { float r = dot(vQ, vQ); if (r > 1.0) discard; vec3 p = vec3(vQ * 0.30 + vD.xy, vD.z + uTime * 0.012); vec4 a = texture(uVol, p), b = texture(uVol, p * 2.3 + a.rgb * 0.15); float n = a.r * 0.80 + b.g * 0.30, k = smoothstep(0.20, 1.0, n) * (1.0 - r) * (1.0 - r); float al = k * vC.a * 1.8;
         float side = 0.55 + 0.65 * dot(vQ, vS.xy) + (n - 0.5) * 0.7; vec3 c = vC.rgb * (0.10 + vL * max(side, 0.05) * 1.15) + vC.rgb * vL * pow(max(1.0 - r, 0.0), 4.0) * 0.25; c += vC.rgb * vD.w * (0.5 + 1.2 * b.g); al = min(al, 0.85); gl_FragColor = vec4((1.0 - exp(-c * 1.6)) * al, al); }` }));
   m.frustumCulled = false; m.renderOrder = 24; parent.add(m); const list = [], K = { list, mesh: m };
-  K.puff = (p, c, n = 10, { size = 0.13, v = [0, 0, 0], spread = 0.10, out = 0.10, glow = 0 } = {}) => { for (let i = 0; i < n; i++) { if (list.length >= MAX) list.splice(list.reduce((b, x, k, l) => (x.age > l[b].age ? k : b), 0), 1); const z = Math.random() * 2 - 1, a = Math.random() * 6.283, q = Math.sqrt(1 - z * z), d = [Math.cos(a) * q, z, Math.sin(a) * q], s = Math.cbrt(Math.random()); list.push({ p: p.map((x, k) => x + d[k] * spread * s), v: v.map((x, k) => x + d[k] * out * s), r: size * (0.9 + Math.random() * 1.0), c: Array.isArray(c) ? c[(Math.random() * c.length) | 0] : c, a: 0, age: 0, seed: [Math.random(), Math.random(), Math.random()], glow }); } };
+  K.puff = (p, c, n = 10, { size = 0.13, v = [0, 0, 0], spread = 0.10, out = 0.10, glow = 0, now = 0 } = {}) => { for (let i = 0; i < n; i++) { if (list.length >= MAX) list.splice(list.reduce((b, x, k, l) => (x.age > l[b].age ? k : b), 0), 1); const z = Math.random() * 2 - 1, a = Math.random() * 6.283, q = Math.sqrt(1 - z * z), d = [Math.cos(a) * q, z, Math.sin(a) * q], s = Math.cbrt(Math.random()); list.push({ p: p.map((x, k) => x + d[k] * spread * s), v: v.map((x, k) => x + d[k] * out * s), r: size * (0.9 + Math.random() * 1.0), c: Array.isArray(c) ? c[(Math.random() * c.length) | 0] : c, a: now, age: now * 2, seed: [Math.random(), Math.random(), Math.random()], glow }); } };
   const order = [];
   // onSky(direction, colour): it went into the sky · onWorld(world, colour): a world took it in
   K.step = (dt, t, { hands = [], worlds = [], through, head, onSky, onWorld, far = 2.3 }) => {

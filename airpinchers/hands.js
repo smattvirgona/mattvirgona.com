@@ -111,15 +111,17 @@ export function createHands(ctx) {
     ? 'precision highp sampler3D; uniform sampler3D uVol; vec2 cloud(vec3 p) { vec4 n = textureLod(uVol, p * 5.5 - vec3(0.0, uTime * 0.020, 0.0), 0.0); return vec2(n.r, textureLod(uVol, p * 13.0 + n.rgb * 0.45 - vec3(uTime * 0.012, 0.0, 0.0), 0.0).g); }'
     : `${fragHead.slice(fragHead.indexOf('float hh('), fragHead.indexOf('float cuff()'))} vec2 cloud(vec3 p) { vec3 q = p * 34.0 + vec3(0.0, uTime * 0.12, 0.0); float w = hn(q); return vec2(w, hn(p * 80.0 + w * 2.4 - vec3(uTime * 0.1, 0.0, 0.0))); }`;
   const mistMat = (out, thick, go) => new THREE.ShaderMaterial({
-    uniforms: Object.assign({ uGrow: { value: out }, uThick: { value: thick }, uGo: { value: go }, uVol: { value: ctx.vol || null } }, uniforms, mist, ctx.lightUniforms), transparent: true, depthWrite: false,
+    uniforms: Object.assign({ uGrow: { value: out }, uThick: { value: thick }, uCore: { value: out < 0.001 ? 1 : 0 }, uGo: { value: go }, uVol: { value: ctx.vol || null } }, uniforms, mist, ctx.lightUniforms), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -12,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
-    vertexShader: vertexShader.replace('uniform float uGrow;', `uniform float uGrow, uTime; uniform vec3 uGo; ${cloud}`).replace('position + normal * uGrow', 'position + normal * (uGrow + (cloud(position).y - 0.5) * (0.0008 + uGrow * 1.25))').replace('vN = normalize(', 'wp.xyz -= uGo * (0.2 + 1.3 * cloud(position * 1.7 + 3.0).x) * (0.3 + uGrow * 170.0);\n      vN = normalize('),
-    fragmentShader: `varying vec3 vN; varying vec3 vW; varying vec3 vTip; varying float vWrist; varying vec3 vP; uniform float uTime, uHere, uThick; uniform vec3 uMist; ${cloud} ${light}
+    vertexShader: vertexShader.replace('uniform float uGrow;', `uniform float uGrow, uTime; uniform vec3 uGo; ${cloud}`).replace('position + normal * uGrow', 'position + normal * (uGrow + (cloud(position).y - 0.5) * uGrow * 1.7)').replace('vN = normalize(', 'if (uGrow > 0.0005) wp.xyz -= uGo * (0.2 + 1.3 * cloud(position * 1.7 + 3.0).x) * (0.3 + uGrow * 170.0);\n      vN = normalize('),
+    fragmentShader: `varying vec3 vN; varying vec3 vW; varying vec3 vTip; varying float vWrist; varying vec3 vP; uniform float uTime, uHere, uThick, uCore; uniform vec3 uMist; ${cloud} ${light}
       void main() {
         vec3 n = normalize(vN), v = normalize(cameraPosition - vW); vec2 k = cloud(vP); float nv = max(dot(n, v), 0.0), lump = k.x * 0.55 + k.y * 0.45;
-        float a = smoothstep(0.18, 1.0, nv + (lump - 0.5) * 0.7) * smoothstep(0.10, 0.85, nv) * mix(0.50, 1.10, smoothstep(0.30, 0.68, lump)) * uThick;
+        // the inmost layer is the hand itself, fairly firm, softer at its edge; those outside it are gas
+        float a = uCore > 0.5 ? smoothstep(0.04, 0.66, nv + (lump - 0.5) * 0.42) * mix(0.58, 1.0, smoothstep(0.30, 0.70, lump)) * uThick : smoothstep(0.18, 1.0, nv + (lump - 0.5) * 0.95) * smoothstep(0.08, 0.80, nv) * mix(0.30, 1.20, smoothstep(0.32, 0.66, lump)) * uThick;
         a *= 1.0 - smoothstep(-0.065, 0.015, vWrist + (lump - 0.5) * 0.08); if (a < 0.004) discard; a = min(a, 0.92);      // and it is gone before the wrist, unevenly
-        vec3 c = mix(uMist * 0.30 + 0.035, uMist * 0.32 + 0.33 + 0.10 * n.y, uHere) * (0.35 + 1.25 * lump);
+        vec3 c = mix(uMist * 0.30 + 0.035, uMist * 0.32 + 0.33 + 0.10 * n.y, uHere) * (0.35 + 1.25 * lump); if (uCore > 0.5) c *= 0.66 + 0.52 * smoothstep(0.05, 0.95, nv) * (0.80 + 0.35 * n.y);      // rounded, so that one finger can be told from the next
+       
         c += handLight(vW, normalize(mix(n, v, 0.35))) * (0.35 + 0.5 * lump); c += (uMist + 0.25) * exp(-dot(vTip, vTip) * 9000.0) * 0.34;      // suns light it, and there is a little light in every fingertip
         gl_FragColor = vec4((1.0 - exp(-c * 1.35)) * a, a);
       }` });
@@ -153,7 +155,7 @@ export function createHands(ctx) {
     }
     geo.setAttribute('aTip', new THREE.BufferAttribute(tip, 3));
     geo.setAttribute('aWrist', new THREE.BufferAttribute(wr, 1));
-    mesh.material = mat || mats[api.style] || mats.stars; let puff = null; const go = new THREE.Vector3(), own = mat ? null : [mistMat(0.0004, 0.80, go), mistMat(0.0030, 0.50, go), mistMat(0.0085, 0.32, go)];
+    mesh.material = mat || mats[api.style] || mats.stars; let puff = null; const go = new THREE.Vector3(), own = mat ? null : [mistMat(0.0, 0.80, go), mistMat(0.0036, 0.48, go), mistMat(0.0100, 0.34, go)];
     mesh.frustumCulled = false;
     mesh.renderOrder = 14;
     const depth = new THREE.SkinnedMesh(geo, depthMat);
@@ -192,7 +194,7 @@ export function createHands(ctx) {
     const h = hands[side], s = api.style; if (!h) return;
     const odd = NOVELTY.includes(s); if (odd && !h.skins[s]) h.group.add(h.skins[s] = skins(s, h, side));
     for (const k in h.skins) h.skins[k].visible = k === s;
-    const m = s === MIST; h.mesh.visible = !odd; h.depth.visible = !odd && !m; for (const q of h.puff) q.visible = m; h.mesh.renderOrder = m ? 36 : 14; if (!odd) h.mesh.material = m ? h.own[0] : mats[s];
+    const m = s === MIST; h.mesh.visible = !odd; h.depth.visible = !odd; h.depth.renderOrder = m ? 35.9 : 13; for (const q of h.puff) q.visible = m; h.mesh.renderOrder = m ? 36 : 14; if (!odd) h.mesh.material = m ? h.own[0] : mats[s];
   }
   api.setStyle = (s) => { if (!HAND_STYLES.includes(s)) return; api.style = s; dress('left'); dress('right'); };
   api.nextStyle = () => { api.setStyle(HAND_STYLES[(HAND_STYLES.indexOf(api.style) + 1) % HAND_STYLES.length]); return api.style; };

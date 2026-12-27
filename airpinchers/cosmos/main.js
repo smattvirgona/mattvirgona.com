@@ -1,42 +1,43 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { createHands } from '../hands.js?v=17';
+import { createHands } from '../hands.js?v=19';
 import { createMusic } from '../play/music.js?v=11';
 import { createCounts } from '../counts.js?v=1';
-import { createGestures } from '../play/gestures.js?v=3';
+import { createGestures } from '../play/gestures.js?v=5';
 import { noiseTexture, createHole, RS } from '../play/hole.js?v=5';
 import { createLumps, createSky } from '../play/light.js?v=5';
-import { createWorld, isGas, isStar } from './sim.js?v=19';
-import { createWorlds, createRubble, createShells, createFans, space3D, heatColor, LIFE, NL } from './worlds.js?v=23';
+import { createWorld, isGas, isStar } from './sim.js?v=23';
+import { createWorlds, createRubble, createShells, createFans, space3D, heatColor, LIFE, NL } from './worlds.js?v=27';
 import { createSparks } from './sparks.js?v=1';
-import { createSea, NB } from './sea.js?v=23';
-import { createRoom, NO } from './room.js?v=23';
+import { createSea, NB } from './sea.js?v=27';
+import { createRoom, NO } from './room.js?v=27';
 import { createFluid, createDome, seeSky } from './fluid.js?v=3';
-import { createClouds } from './clouds.js?v=22';
-import { createBeads } from './beads.js?v=21';
+import { createClouds } from './clouds.js?v=26';
+import { createBeads } from './beads.js?v=25';
 import { createShelf } from './shelf.js?v=18';
 import { createFoyer, LESSONS } from './foyer.js?v=12';
 import { createPage, LOOK_NAMES } from './page.js?v=13';
-import { createKeepers, levels } from './keepers.js?v=16';
-import { createRival, createMind } from './rival.js?v=22';
+import { createKeepers, levels } from './keepers.js?v=17';
+import { createRival, createMind } from './rival.js?v=27';
 import { createParty } from './party.js?v=5';
 import { createTouch, createPlace, same, HOLD } from './align.js?v=2';
 import { LIVES, sortOf } from './living.js?v=2';
-import { createGas } from './gas.js?v=1';
+import { createWisps } from './wisps.js?v=2';
+import { createGas } from './gas.js?v=5';
 import { createWords } from './words.js?v=2';
-import { createSounds } from '../sounds.js?v=11';
-import { createOddLook } from './oddlook.js?v=20';
+import { createSounds } from '../sounds.js?v=12';
+import { createOddLook } from './oddlook.js?v=24';
 import { createMilk } from './milk.js?v=4';
 import { createOrbits } from './orbits.js?v=4';
 import { kindOf, KINDS } from './climate.js?v=3';
-import { FIRM, wants } from './form.js?v=4';
+import { FIRM, wants } from './form.js?v=5';
 import { ELEMENTS, nameOf } from './chem.js?v=9';
 import { createGaze } from './gaze.js?v=1';
-import { createVista } from './vista.js?v=10';
+import { createVista } from './vista.js?v=14';
 import { createFall, FALL } from './fall.js?v=1';
 import { createFallView, createIris } from './fallview.js?v=2';
 import { createPeep } from './peep.js?v=1';
-import { createPeople } from './people.js?v=9';
+import { createPeople } from './people.js?v=13';
 
 const Q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), clamp = THREE.MathUtils.clamp, C = (h) => new THREE.Color().setStyle(h, THREE.LinearSRGBColorSpace), rnd = (a = 1, b = 0) => b + (a - b) * Math.random();
 THREE.ColorManagement.enabled = false;
@@ -119,7 +120,7 @@ $('ear').onclick = listen;
 const TONE = [C('#b7a2ff'), C('#6fd0ff'), C('#ff9a70')], miniHoles = [0, 1].map(() => { const h = createHole({ noise, sky: sky.U, see: seeSky(sky.U, fluid, L.uDeepC) }); h.mesh.visible = false; h.mesh.renderOrder = 33; stage.add(h.mesh); h.colors({ hot: C('#fff0d0'), mid: C('#ffb45a'), cool: C('#c8506a') }); return h; });
 const gaze = createGaze(S, (type, o) => W.events.push({ type, ...o })), vista = createVista(stage, renderer, L, { vol });      // looking into a world that lies in your palm (gaze.js, vista.js)
 const people = createPeople(stage, L, { vol, see: seeSky(sky.U, fluid, L.uDeepC), sky: sky.U });      // the others, as figures of mist (people.js)
-const gas = createGas(stage, L, { vol });      // what is not a world yet (gas.js)
+const wisps = createWisps(stage, L, { vol }), gas = createGas(stage, L, { vol });      // what is not a world yet (gas.js)
 const fall = createFall({ emit: (type, o) => W.events.push({ type, ...o }) }), fallView = createFallView(scene), peep = createPeep({ emit: (type, o) => W.events.push({ type, ...o }) }), iris = createIris(scene); let before = null;      // putting your head into a black hole (fall.js)
 const orbits = createOrbits(stage, { vol }), grains = (p, v, sec) => sparks.add(p, v, FIRE[Math.random() < 0.6 ? 0 : 1], sec, 0.0013, 3, 0.8), tag = createWords(stage, { size: 0.17, dust: grains, began: (k) => showing(k) }), names = createWords(stage, { size: 0.125, quick: true, dust: (p, v, sec) => { if (Math.random() < 0.4) grains(p, v, sec); } }), NAMES = { sun: ['Sun', 'Pinch and pull it out'], hole: ['Black hole', 'Pinch and pull it out'], gate: ['Wormhole', 'Pinch and pull it out'], pulsar: ['Pulsar', 'Pinch and pull it out'], bubble: ['Pocket universe', 'Pinch and pull it out'], space: () => (space ? ['Your room', 'Touch to go there'] : ['Space', 'Touch to go there']), sky: ['Next sky', 'Touch to change it'], ear: () => ['Room music', ear ? 'Listening. Touch to stop' : 'Touch to listen'], sound: () => ['Sound effects', sound.on ? 'On' : 'Off'], hand: () => ['Hands', (LOOK_NAMES.find(([k]) => k === model.style) || ['', model.style])[1]], clear: ['Start over', 'Hold to clear everything'], line: ['Line up', 'When you are in the same room'], leave: ['Leave the game', 'Hold to go back to free play'] };
 const shelf = createShelf({ W, S, gest, lumps: drops, skins: lumps, holes: miniHoles, sparks, model, stage, tell: (e, o) => music.tell(e, o), water: (p, k) => sea.wave(p[0], p[2], k), sound: (type, o) => sound.play(type, o),
@@ -135,7 +136,7 @@ async function newest() { if (session) return false; try { const t = await (awai
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') newest(); }); setInterval(newest, 60000);
 
 // ---- keepers: the same cosmos, with neighbours (keepers.js) ----------------------------------------------------
-const K = createKeepers({ W, emit: (type, o) => { W.events.push({ type, ...o }); } }); W.flung = K.thrown; K.boom = (e) => { if (!K.share) return blastFar(e); S.novas.push({ p: e.p, v: [0, 0, 0], core: 0, t: 0, power: 0.55 + e.rank * 0.18, rank: e.rank, kind: e.kind, hue: e.hue }); if (e.rank >= 3 && e.kind !== 'holes') S.dust = { p: e.p.slice(), t: 0, of: 75, r: 0.9, hue: e.hue }; sound.play('blast', e); bang(e, 1); if (e.kind === 'holes') W.odd.gravityWave(e.p, 1.4); };      // in one world, an explosion is everybody's
+const K = createKeepers({ W, emit: (type, o) => { W.events.push({ type, ...o }); } }); W.flung = K.thrown; K.burst = (e) => W.events.push(e); K.boom = (e) => { if (!K.share) return blastFar(e); S.novas.push({ p: e.p, v: [0, 0, 0], core: 0, t: 0, power: 0.55 + e.rank * 0.18, rank: e.rank, kind: e.kind, hue: e.hue }); if (e.rank >= 3 && e.kind !== 'holes') S.dust = { p: e.p.slice(), t: 0, of: 75, r: 0.9, hue: e.hue }; sound.play('blast', e); bang(e, 1); if (e.kind === 'holes') W.odd.gravityWave(e.p, 1.4); };      // in one world, an explosion is everybody's
 { const shelfFirst = W.intercept; W.intercept = (side, h) => shelfFirst?.(side, h) || K.reach(side, h); } let rival = null, self = null, mode = 'free', soon = 0, prep = 0, after = 1, waited = 0, calm = 0, count = 0, lonely = 0;      // prep: 1 touching the two spots, 2 waiting for the others. after: room or space, once that is done
 
 const farHoles = [0, 1].map(() => { const h = createHole({ noise, sky: sky.U, see: seeSky(sky.U, fluid, L.uDeepC) }); h.mesh.visible = false; h.mesh.renderOrder = 31; stage.add(h.mesh); h.colors({ hot: C('#fff0d0'), mid: C('#ffb45a'), cool: C('#c8506a') }); return h; }), farNovas = [], score = createWords(stage, { size: 0.44, order: 41, steady: true }), over = [0, 1, 2].map(() => createWords(stage, { size: 2.6, order: 41, steady: true })), TONES = [C('#7fd8ff'), C('#ffb45a'), C('#ff7aa8'), C('#9ce87a')], called = (id) => (id === 'rival' ? 'Computer' : `Player ${K.order.indexOf(id) + 1}`), clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -290,13 +291,14 @@ function boards(dt) {
 function happened(e) {
   if (e.type === 'fallin') { before = tally(); shelf.menu.close(); music.tell('cosmos_fall', { alone: !K.on }); } else if (e.type === 'fallout') { const [a, b] = told10(e.sec), f = Math.hypot(headDir.x, headDir.z) || 1; tag.say(a, b, [headS[0] + headDir.x / f * 0.85, headS[1] - 0.06, headS[2] + headDir.z / f * 0.85], `fall:${S.t}`); }
   if (e.type === 'mark') puff(e.p, [C('#8dffb0'), C('#ffffff')], 60, 0.25, 0.9); if (e.type === 'cleared') { W.clear(); fresh(); return; } if (e.type === 'lined') { if (e.p) puff(e.p, [C('#8dffb0'), C('#ffffff')], 260, 0.6, 1.6); flash = Math.max(flash, 0.3); lined = 14; if (prep) { prep = 2; waited = calm = 0; party.at = 'ready'; } music.tell('share_lined', { players: K.order.length }); }
+  if (e.type === 'burst' && !e.far && K.on && !rival && party.on) party.tell({ m: 'burst', kind: e.kind, r: +e.r.toFixed(3), hue: e.hue, hue2: e.hue2, p: K.toAll(e.p) });
   if (e.type === 'blast' && K.on && !rival && party.on) party.tell({ m: 'boom', kind: e.kind, rank: e.rank, hue: e.hue, p: K.toAll(e.p) });
   sound.event(e);
   const c = tint(e.hue ?? 0.6);
   if (e.type === 'look') { const w = S.worlds.find((x) => x.id === e.id); seen++; if (w) { vista.show(w, e.p, gaze.yaw, w.p); music.tell('cosmos_look', { kind: kindOf(w, isGas(w)), life: levels(w) }); for (let i = 0; i < 260; i++) { const a = rnd(0.62, -0.62), b = rnd(0.34, -0.34), cy = Math.cos(gaze.yaw), sy = Math.sin(gaze.yaw), x = Math.sin(a) * 0.9, t = [e.p[0] + x * cy, e.p[1] + b, e.p[2] - x * sy], v = t.map((y, j) => (y - e.from[j]) * rnd(0.75, 0.45)); sparks.add(e.from.map((y) => y + rnd(w.r, -w.r) * 0.8), v, i % 3 ? FIRE[i % 2] : c, rnd(2.4, 1.2), 0.0012, 3, 0.7); } } }
   else if (e.type === 'lookaway') { vista.hide(); const cy = Math.cos(gaze.yaw), sy = Math.sin(gaze.yaw); for (let i = 0; i < 160; i++) { const x = rnd(0.5, -0.5); sparks.add([e.p[0] + x * cy, e.p[1] + rnd(0.30, -0.30), e.p[2] - x * sy], [rnd(0.05, -0.05), rnd(0.04, -0.03), rnd(0.05, -0.05)], FIRE[i % 2], rnd(3, 1.2), 0.0012, 3, 0.6); } }
   if (e.type === 'throw' && Math.hypot(...e.v) > 1) total.flung++;
-  if (e.type === 'gather') { const t0 = TONES[K.on ? Math.max(0, K.order.indexOf(K.me)) % 4 : 0]; for (const s of ['left', 'right']) { const h = gest.hands[s]; if (h) for (let i = 0; i < 3; i++) { const d = dir(), a = h.pinchAt.map((x, j) => x + (h.p[j] - x) * Math.random() * 1.2 + d[j] * 0.014); sparks.add(a, a.map((x, j) => (e.p[j] - x) * 1.25 + d[j] * 0.02), t0, rnd(0.95, 0.5), 0.0013, 3, 0.7); } }      // the mist of the hands runs into it
+  if (e.type === 'gather') {
     const n = 2 + Math.round(e.k * 8); for (let i = 0; i < n; i++) { const d = dir(), R = e.r + rnd(0.20, 0.09) * (1 + e.k * 1.5); sparks.add(e.p.map((x, q) => x + d[q] * R), d.map((x) => -x * R * 1.35), Math.random() < 0.7 ? c : FIRE[0], 0.75, 0.0011, 3, 0.75); } }
   else if (e.type === 'want') puff(e.p, [c, tint(e.hue + 0.1)], e.up ? 90 : 40, 0.32, 1.2, 0.0013, 1, 0.8);
   else if (e.type === 'richer') { quick = { id: e.id, t: 7, more: 1 }; puff(e.p, lifeC[e.kind], 120, 0.25, 2.0, 0.0013, 1, 0.9); }
@@ -319,6 +321,7 @@ function happened(e) {
     flash = Math.max(flash, 0.14); }
   else if (e.type === 'smash' || e.type === 'bounce') { const [a, b] = perp(e.n); const n = clamp(Math.round(e.v * 45), 8, 120); for (let i = 0; i < n; i++) { const q = rnd(6.283), v = rnd(0.7, 0.15) * Math.min(1, e.v); sparks.add(e.p, a.map((x, j) => (x * Math.cos(q) + b[j] * Math.sin(q)) * v + e.n[j] * v * 0.35), e.star || e.type === 'smash' ? pick(FIRE) : c, rnd(1, 0.4), 0.0014, 1, 0.8); } }
   else if (e.type === 'cushion') { puff(e.p, c, 16, 0.12, 1, 0.0014, 1, 0.4); }
+  else if (e.type === 'burst') { gas.burst(e); flash = Math.max(flash, e.kind === 'stars' ? 0.45 : 0.16); const cs = e.kind === 'gas' ? [tint(e.hue, 0.6, 0.6), tint(e.hue2, 0.6, 0.6), FIRE[0]] : FIRE, big = e.kind === 'stars' ? 1.7 : 1; setTimeout(() => { ball(e.p, Math.round((e.kind === 'fed' ? 110 : 300) * big), 0.10 * big, 0.55 * big, cs, 3.6, 2, 0.95); ball(e.p, Math.round(140 * big), 0.03, 0.16, cs, 7, 0, 0.5); sea.wave(e.p[0], e.p[2], 0.5 * big); flash = Math.max(flash, e.kind === 'stars' ? 0.7 : 0.30); }, e.sec * 850); }
   else if (e.type === 'merged') { if (e.kind === 'gas') clouds.puff(e.p, tint((S.worlds.find((w) => w.id === e.id)?.hue ?? 0.5) + 0.05, 0.6, 0.5), 9, { spread: e.r * 1.7, out: 0.18, size: 0.12 }); puff(e.p, FIRE[0], 60, 0.25, 1.4, 0.0013, 2, 0.8); } else if (e.type === 'torn') { puff(e.p, FIRE, 160, 0.35, 1.6); }
   else if (e.type === 'stream') { const d = e.to.map((x, j) => x - e.from[j]), l = Math.hypot(...d) || 1, u = d.map((x) => x / l), [a, b] = perp(u); for (let i = 0; i < 3; i++) { const q = rnd(6.283), s = e.r * rnd(0.8); sparks.add(e.from.map((x, j) => x + u[j] * e.r * 0.9 + (a[j] * Math.cos(q) + b[j] * Math.sin(q)) * s), u.map((x, j) => x * 0.16 + a[j] * 0.03), Math.random() < 0.6 ? c : FIRE[e.star ? 1 : 0], rnd(2.4, 1.4), 0.0013, 2, 0.8); } }
   else if (e.type === 'heat') sparks.add(e.p.map((x) => x + rnd(0.03, -0.03)), e.to.map((x, j) => (x - e.p[j]) * 1.6), FIRE[1], 0.7, 0.0012, 3, 0.7); else if (e.type === 'cool') { const d = dir(); sparks.add(e.to.map((x, j) => x + d[j] * e.r), d.map((x) => x * 0.10), C('#a8d8ff'), 0.9, 0.0012, 1, 0.7); }
@@ -395,7 +398,7 @@ function frame(ms, xr) {
   tide += (music.bass - tide) * (1 - Math.exp(-dt * (music.bass > tide ? 5 : 0.9))); air += (music.treble - air) * (1 - Math.exp(-dt * 2)); tide *= 1 - h0 * Math.min(1, dt * 6); uKick.value = tide * 0.8;
   const bar = Math.floor(music.beat(music.now()) / 4); if (music.live && bar !== barWas) { barWas = bar; sea.wave(headS[0] + rnd(0.6, -0.6), headS[2] - 0.5 + rnd(0.6, -0.6), 0.18 + 0.4 * music.loud); }
   // a fist kept for a moment and then opened lets out a cloud
-  for (const s of ['left', 'right']) { const h = gest.hands[s], m = magic[s]; if (!h) { m.t = 0; continue; } if (h.fist > 0.65 && !h.pinch) { m.t += dt; m.off = 0; } else { m.off += dt; if (h.fist < 0.32 && m.t > 0.35 && m.off < 0.5 && !h.pinch) { m.t = 0; hueNow = (hueNow + 0.381) % 1; total.clouds++; const near = S.worlds.some((w) => Math.hypot(...w.p.map((x, k) => x - h.p[k])) < w.r + 0.26) || S.atoms.length + S.cells.length > 0 && [...S.atoms, ...S.cells].some((x) => Math.hypot(...x.p.map((v, k) => v - h.p[k])) < 0.12); if (!near) clouds.puff(h.p.map((x, k) => x + h.n[k] * 0.07), [tint(hueNow, 0.75, 0.5), tint(hueNow + 0.07, 0.75, 0.5)], 12, { spread: 0.06, out: 0.10, size: 0.11, v: h.v.map((x, k) => x * 0.5 + h.n[k] * 0.22), glow: 0.12 }); } if (m.off > 0.5) m.t = 0; } }
+  for (const s of ['left', 'right']) { const h = gest.hands[s], m = magic[s]; if (!h) { m.t = 0; continue; } if (h.fist > 0.65 && !h.pinch) { m.t += dt; m.off = 0; } else { m.off += dt; if (h.fist < 0.32 && m.t > 0.35 && m.off < 0.5 && !h.pinch) { m.t = 0; hueNow = (hueNow + 0.381) % 1; total.clouds++; const near = S.worlds.some((w) => Math.hypot(...w.p.map((x, k) => x - (h.hub || h.p)[k])) < w.r + 0.26) || S.atoms.length + S.cells.length > 0 && [...S.atoms, ...S.cells].some((x) => Math.hypot(...x.p.map((v, k) => v - (h.hub || h.p)[k])) < 0.12); if (!near) clouds.puff((h.hub || h.p).map((x, k) => x + h.n[k] * 0.07), [tint(hueNow, 0.75, 0.5), tint(hueNow + 0.07, 0.75, 0.5)], 12, { spread: 0.06, out: 0.10, size: 0.11, v: h.v.map((x, k) => x * 0.5 + h.n[k] * 0.22), glow: 0.12 }); } if (m.off > 0.5) m.t = 0; } }
   // open hands stir the whole sky
   ['left', 'right'].forEach((s, i) => { const h = gest.hands[s]; if (h && !h.pinch && h.fist < 0.6) { const d = fromEye(h.p); fluid.hand(i, d, clamp((Math.hypot(...d) - 0.2) / 0.25, 0, 1)); } else fluid.hand(i, null); }); fluid.step(dt * (1 - 0.9 * h0), { swell: tide * 1.3, gain: milk.gain, fade: 1 }); fluid.U.uFluid.value = (0.75 + 0.55 * tide + 0.25 * music.loud) * (1 + flash * 0.5) * (1 - 0.8 * h0); room.U.uSky.value = 0.42 + 0.25 * tide;
 
@@ -424,6 +427,7 @@ function frame(ms, xr) {
   people.step(dt, folk, passing);
   for (const n of farNovas) n.t += dt; while (farNovas.length && farNovas[0].t > 22) farNovas.shift(); boards(dt);
   beads.step(S, W.chem.groups, t); K.menu = shelf.open; shelf.step(dt, t, headS, headDir.toArray(), { space, shared: K.on, floor: K.floor || 0, line: (K.on && !rival) || prep > 0, keep: K.on && !K.share, sound: sound.on, hand: model.style, heard: !!ear || music.live, bass: music.bass, mid: music.mid, treble: music.treble }); if (shelf.hover) { const [a, b] = [NAMES[shelf.hover]].map((x) => (typeof x === 'function' ? x() : x))[0], p = shelf.at[shelf.hover]; names.say(a, b, [p[0], p[1] + 0.042, p[2]]); } else { const a = S.atoms.find((x) => x.held && x.fresh && x.age > 0.3); if (a && (told[`el${a.val}`] || 0) < 4) { named = { id: a.id, val: a.val }; names.say(ELEMENTS[a.val], a.val === 1 ? 'One arm' : `${number(a.val)} arms`, [a.p[0], a.p[1] + 0.05, a.p[2]]); } } names.step(dt, head); tagged(dt); looking(dt, h0); orbits.step(S, dt, t, 1 - 0.9 * vista.k); oddLook.step(S, W.odd, dt, stage, { lumps: drops, skins: lumps, sparks, head: headS }); drops.end(); for (const w of S.worlds) w.inv = W.odd.inside(w.p)?.law === 'up'; { const q = S.ripple; if (q) { V.set(...q.p).applyMatrix4(stage.matrixWorld); room.U.uGw.value.set(V.x, V.y, V.z, q.t); } else room.U.uGw.value.w = -1; }
+  wisps.step(dt, W.hands_ || gest.hands, TONES[K.on ? Math.max(0, K.order.indexOf(K.me)) % 4 : 0], model.style === 'mist' && !peep.on && !fall.on);
   model.mist(TONES[K.on ? Math.max(0, K.order.indexOf(K.me)) % 4 : 0], 1 - spaceNow);      // your hands are of the same mist as you are to the others
   iris.step(peep, dt, head, headDir, lifeC[peep.odd] || MOUTH, 1 - spaceNow); fallView.step(fall, dt, head, stage.matrixWorld, 1 - spaceNow); stage.visible = !(fall.k > 0.995);
   // black holes: the light round them is bent, and the liquid sky behind is drawn in
@@ -433,8 +437,8 @@ function frame(ms, xr) {
   for (const n of S.novas) n.k = Math.exp(-n.t * 0.16); for (let i = 0; i < 2; i++) { const n = S.novas[S.novas.length - 1 - i], A = room.U.uShell.value[i], K = room.U.uShellC.value[i]; if (!n) { K.setRGB(0, 0, 0); continue; } V.set(...n.p).applyMatrix4(stage.matrixWorld); A.set(V.x, V.y, V.z, W.shell(n)); K.copy(water(n.hue + 0.05, 0.6, 0.62)).multiplyScalar(1.3 * n.k); }
   let oc = 0; for (const w of [...S.worlds].sort((a, b) => b.r - a.r)) if (w.star !== 1 && !w.cut && !w.sunk && oc < NO) { V.set(...w.p).applyMatrix4(stage.matrixWorld); room.U.uO.value[oc++].set(V.x, V.y, V.z, w.r); } for (; oc < NO; oc++) room.U.uO.value[oc].w = 0;
   room.U.uShow.value = 1 - spaceNow; room.group.visible = spaceNow < 0.97;
-  worlds.step(S, dt, stage, headS, [...shelf.extras, ...beyond]); gas.step(S, dt, stage, W.hands_ || gest.hands, TONES[K.on ? Math.max(0, K.order.indexOf(K.me)) % 4 : 0], worlds.slots); rubble.step(stones.length ? { worlds: S.worlds, crumbs: [...S.crumbs, ...stones] } : S); shells.step(farNovas.length ? { novas: [...farNovas, ...S.novas] } : S, W.shell, stage); fans.step(S, dt); sparks.step(dt * (1 - 0.93 * h0), t, { hands: hs.map((h) => ({ p: h.p, v: h.v })), pulls: S.worlds.filter((w) => !w.sunk).sort((a, b) => b.r - a.r).slice(0, 5).map((w) => ({ p: w.p, r: w.r, g: 0.0105 * (w.star === 3 ? 4 : (w.r / 0.1) ** 3) })).concat(S.dark ? [{ p: S.dark.p, r: 0.001, g: 0.012 }] : []), onWater: (x, z) => sea.wave(x, z, 0.12) });
-  if (!session && !testHands) for (const h of hs) lumps.add(h.p, 0.010, TONE[1], { look: 1, heat: h.pinch ? 1 : 0.2 }); { const q = S.quiet; if (q && h0 > 0.3) { const a = 1 - q.left / q.of, f = 0.6 + 0.4 * Math.sin(t * (9 + 26 * a * a)) * (0.3 + a); if (q.left > 0.35) lumps.add(q.p, 0.0045 + 0.0035 * a * f, C0, { look: 1, heat: 0.7 + 0.5 * a }); } }      // all that is left is one point of light, and just before the end not even that
+  worlds.step(S, dt, stage, headS, [...shelf.extras, ...beyond]); gas.step(S, dt, stage, W.hands_ || gest.hands, worlds.slots, t); gas.steps.value = slow > 2 ? 8 : 12; rubble.step(stones.length ? { worlds: S.worlds, crumbs: [...S.crumbs, ...stones] } : S); shells.step(farNovas.length ? { novas: [...farNovas, ...S.novas] } : S, W.shell, stage); fans.step(S, dt); sparks.step(dt * (1 - 0.93 * h0), t, { hands: hs.map((h) => ({ p: h.p, v: h.v })), pulls: S.worlds.filter((w) => !w.sunk).sort((a, b) => b.r - a.r).slice(0, 5).map((w) => ({ p: w.p, r: w.r, g: 0.0105 * (w.star === 3 ? 4 : (w.r / 0.1) ** 3) })).concat(S.dark ? [{ p: S.dark.p, r: 0.001, g: 0.012 }] : []), onWater: (x, z) => sea.wave(x, z, 0.12) });
+  if (!session && !testHands && mouse.on && !foyer.on) for (const h of hs) lumps.add(h.p, 0.010, TONE[1], { look: 1, heat: h.pinch ? 1 : 0.2 }); { const q = S.quiet; if (q && h0 > 0.3) { const a = 1 - q.left / q.of, f = 0.6 + 0.4 * Math.sin(t * (9 + 26 * a * a)) * (0.3 + a); if (q.left > 0.35) lumps.add(q.p, 0.0045 + 0.0035 * a * f, C0, { look: 1, heat: 0.7 + 0.5 * a }); } }      // all that is left is one point of light, and just before the end not even that
   lumps.end(); milk.step(dt, music, slow > 2 ? 8 : 12);
   renderer.render(scene, camera);
 
@@ -447,4 +451,4 @@ let stumbled = 0; const steady = (...a) => { try { frame(...a); } catch (e) { if
 renderer.setAnimationLoop(steady);
 addEventListener('error', (e) => music.tell('js_error', { where: 'cosmos', message: String(e.message).slice(0, 300) })); addEventListener('unhandledrejection', (e) => music.tell('js_error', { where: 'cosmos', message: String(e.reason).slice(0, 300) }));
 if (Q.has('mock')) room.mock('./mock.json').then(() => setSpace(0));
-window.__cosmos = { tag, gas, fall, fallView, peep, people, gaze, vista, touch, place, gather: (m, sp) => { mode = m; gather(true, sp); }, get prep() { return prep; }, score, W, S, music, gest, worlds, rubble, sparks, sea, fluid, clouds, holes, oddLook, fans, dome, room, milk, sky, shelf, L, stage, camera, renderer, scene, perf, setSpace, model, sound, foyer, isGas, K, party, get rival() { return rival; }, begin, leaveKeepers, set hands(h) { still = true; foyer.end(); testHands = h; }, get bright() { return bright; } };
+window.__cosmos = { tag, gas, wisps, fall, fallView, peep, people, gaze, vista, touch, place, gather: (m, sp) => { mode = m; gather(true, sp); }, get prep() { return prep; }, score, W, S, music, gest, worlds, rubble, sparks, sea, fluid, clouds, holes, oddLook, fans, dome, room, milk, sky, shelf, L, stage, camera, renderer, scene, perf, setSpace, model, sound, foyer, isGas, K, party, get rival() { return rival; }, begin, leaveKeepers, set hands(h) { still = true; foyer.end(); testHands = h; }, get bright() { return bright; } };

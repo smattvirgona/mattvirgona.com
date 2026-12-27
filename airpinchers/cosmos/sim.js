@@ -12,9 +12,10 @@ import { createOdd } from './odd.js?v=5';
 import { createBang } from './bang.js?v=5';
 import { createClimate, band, zone, edge } from './climate.js?v=3';
 import { createLife, plain, ODD } from './living.js?v=2';
-import { createForm, wants, HEAVY } from './form.js?v=4';
+import { createForm, wants, HEAVY } from './form.js?v=5';
 
 export const R = { pebble: 0.009, rock: 0.045, gas: 0.056, big: 0.070, pull: 0.108, sun: 0.112, heavy: 0.135, full: 0.165 };      // sun: gas this big lights · heavy: from here on a sun ends in a supernova · full: more than this it cannot carry
+const LEAD = 1.0;      // seconds of fire before two worlds are one
 export const CORE = 0.042;      // a rock world this big can hold on to loose gas, and becomes a giant
 const G = 0.0105, MAX_WORLDS = 14, MAX_CRUMBS = 90, MARKS = 6;
 const add = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
@@ -97,7 +98,7 @@ export function createWorld(seed = 1) {
     for (const w of S.worlds) { if (w.sunk || w.gone || w.spread) continue; const d = w.flat ? (dist(w.p, h.pinchAt) < w.r * 2.2 ? Math.abs(dot(sub(h.pinchAt, w.p), w.flat.n)) - 0.02 : 9) : dist(w.p, h.pinchAt) - w.r; if (d < Math.max(0.045, w.r * 0.5) && d < bd) { best = w; bd = d; } }
     // a supernova can be taken hold of anywhere in its cloud while it is young: its core comes along
     if (!best) for (const n of S.novas) { const w = n.t < 9 && S.worlds.find((x) => x.id === n.core); if (w && dist(n.p, h.pinchAt) < Math.min(0.7, W.shell(n))) best = w; }
-    if (best) { best.grip = null; best.palm = null; best.held.push(side); if (best.held.length > 1) best.gap = dist(h.pinchAt, o.pinchAt); emit('grab', { p: best.p, hue: best.hue }); return; }
+    if (best) { best.grip = null; best.at0 = null; best.palm = null; best.held.push(side); if (best.held.length > 1) best.gap = dist(h.pinchAt, o.pinchAt); emit('grab', { p: best.p, hue: best.hue }); return; }
     if (o?.pinch && dist(o.pinchAt, h.pinchAt) < 0.24) {
       const w = S.worlds.find((x) => x.growing && x.held.includes(other(side))); if (w) { w.held.push(side); return; }
       if (chem.takeFresh(other(side))) { const b = make({ p: mix(h.pinchAt, o.pinchAt, 0.5), r: 0.014, growing: true, raw: 1, cook: 0, warm: 0.15, air: 0.7, held: ['left', 'right'] }); if (b) emit('make', { p: b.p, hue: b.hue }); return; }
@@ -113,10 +114,10 @@ export function createWorld(seed = 1) {
     chem.release(side, was.v); odd.release(side, was.v);
     for (const w of S.worlds) {
       const i = w.held.indexOf(side); if (i < 0) continue; w.held.splice(i, 1); if (w.held.length) { w.gap = 0; w.growing = false; continue; }
-      let v = mul(was.v, 1.05); const s = len(v); if (s > 3) v = mul(v, 3 / s);
+      let v = mul(was.v, 1.05); v = mul(v, smooth(0.05, 0.28, len(v))); const s = len(v); if (s > 3) v = mul(v, 3 / s);
       if (w.growing && w.r < 0.018) { w.gone = true; emit('pebbles', { p: w.p, hue: w.hue }); continue; }
       if (w.clash) { w.grip = null; heave(w, v); emit('throw', { p: w.p, v, r: w.r, hue: w.hue }); continue; }
-      w.growing = false; w.grip = null; letGo(w, side); w.v = v; w.thrown = s > 0.7 ? 1.5 : 0; if (!w.dying) settle(w, s); emit('throw', { p: w.p, v, r: w.r, hue: w.hue }); W.flung?.(w, v);
+      w.growing = false; w.grip = null; w.grip2 = null; w.at0 = null; w.ease = 0; letGo(w, side); w.v = v; w.thrown = s > 0.7 ? 1.5 : 0; if (!w.dying) settle(w, s); emit('throw', { p: w.p, v, r: w.r, hue: w.hue }); W.flung?.(w, v);
     }
   }
   const chem = createChem({ S, emit, any, worlds: () => S.worlds, wake: (w, k, n) => wake(w, k, n), bears: (w) => life.bears(w), feed: (w, c) => { w.links = Math.min(24, (w.links || 4) + c.n); w.glow = 1; emit('richer', { p: w.p, r: w.r, kind: w.life, id: w.id, n: w.links }); } }); W.chem = chem; const life = createLife({ S, emit, inHand, isGas, room4, cell: (...a) => chem.cell(...a) }); W.life = life;
@@ -141,7 +142,7 @@ export function createWorld(seed = 1) {
     let host = null, pull = 0; for (const o of S.worlds) { if (o === w || o.r < w.r * 1.35 || !free(o)) continue; const d = dist(o.p, w.p), a = mass(o.r) / (d * d); if (d < o.r * 9 + 0.15 && a > pull) { host = o; pull = a; } }
     if (speed > 0.9) return; if (!host) { for (const o of S.worlds) if (o !== w && !w.star && o.hub?.dead && dist(o.hub.p, w.p) < 1.1) { w.hub = { ...o.hub }; w.lane = dist(o.hub.p, w.p); w.laneOf = o.hub.id; w.loop = null; w.path = []; return; } return; }      // round the place where a sun was, with the others that wait there
     const d = sub(w.p, host.p), n = Math.abs(unit(d)[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]; let tan = unit(cross(n, d)); if (dot(tan, w.v) < 0) tan = mul(tan, -1);
-    w.lane = len(d); w.laneOf = host.id; const k = clamp(1 - speed * 0.8, 0.2, 0.95); w.v = mix(w.v, add(host.v, tan, Math.sqrt(G * mass(host.r) / len(d))), k); w.orbit = host.id; if (host.star === 1 && !w.star) { w.hub = hubOf(host); w.loop = null; w.path = []; }
+    w.lane = len(d); w.laneOf = host.id; const k = speed < 0.35 ? 0 : clamp(1 - speed * 0.8, 0.2, 0.95); w.v = mix(w.v, add(host.v, tan, Math.sqrt(G * mass(host.r) / len(d))), k); w.orbit = host.id; if (host.star === 1 && !w.star) { w.hub = hubOf(host); w.loop = null; w.path = []; }
   }
   // ---- the path round a sun. A planet remembers where its sun is and how strongly it holds, so when the sun ends the
   // path does not: it goes on round that place, in the dark, until a new sun is put there
@@ -239,7 +240,7 @@ export function createWorld(seed = 1) {
     for (const w of [a, b]) { if (w.cut) w.cut.shut = 1; if (w.form !== undefined) w.heart = 0; w.form = undefined; w.cradled = 0; } const d = sub(b.p, a.p), n = unit(d), u = len(sub(a.v, b.v)), q = mass(b.r) / mass(a.r);
     a.growing = b.growing = false; a.grip = b.grip = null;
     const both = a.star && b.star, stars = a.star || b.star, gas = isGas(a), hard = !stars && !gas && u > 1.1 && q > 0.3 && q < 1.8 && !a.clash && !b.clash;
-    const c = { a: a.id, b: b.id, n, t: 0, T: both ? 9 : a.star ? 6 : hard ? 6 : gas ? 9 : 7 + 5 * Math.min(1, q * 1.4), kind: both ? 'stars' : a.star ? 'fed' : hard ? 'hard' : gas ? 'gas' : 'rock', q, u, burst: both && (u > 0.5 || a.thrown > 0 || b.thrown > 0 || !!a.voyage || !!b.voyage), from: len(d), v: mul(add(mul(a.v, mass(a.r)), b.v, mass(b.r)), 0.35 / (mass(a.r) + mass(b.r))), rb: b.r, ra: a.r, side: unit(cross(n, Math.abs(n[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])) };
+    const c = { a: a.id, b: b.id, n, t: 0, T: both ? 5.5 : a.star ? 3.4 : hard ? 6 : gas ? 4.2 : 3.8, soft: a.raw || b.raw ? 1 : 0, kind: both ? 'stars' : a.star ? 'fed' : hard ? 'hard' : gas ? 'gas' : 'rock', q, u, burst: both && (u > 0.5 || a.thrown > 0 || b.thrown > 0 || !!a.voyage || !!b.voyage), from: len(d), v: mul(add(mul(a.v, mass(a.r)), b.v, mass(b.r)), 0.35 / (mass(a.r) + mass(b.r))), rb: b.r, ra: a.r, side: unit(cross(n, Math.abs(n[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])) };
     a.clash = (a.clash || 0) + 1; b.clash = (b.clash || 0) + 1; S.clashes.push(c); emit('touch', { p: add(a.p, n, a.r), n, r: b.r, kind: c.kind, hue: b.hue, a: a.id, b: b.id });
   }
   // Worlds that are meeting can still be handled. Holding any of them moves the whole pile; let go with a swing and it
@@ -261,13 +262,15 @@ export function createWorld(seed = 1) {
   // a meeting takes many seconds. They push into each other, a front of fire goes round the bigger one, and what is thrown up falls back or stays as a ring
   function meeting(c, dt) {
     const a = S.worlds.find((w) => w.id === c.a), b = S.worlds.find((w) => w.id === c.b); if (!a || !b || a.dying || b.dying) { for (const w of [a, b]) if (w) w.clash = Math.max(0, w.clash - 1); c.done = true; return; } const anchor = !child(a);
-    c.t += dt; const s = clamp(c.t / c.T, 0, 1), e = c.kind === 'hard' ? s * 0.5 : s * s * (3 - 2 * s) * 0.55 + s * 0.45, deep = c.from + (Math.max(0, c.ra - c.rb * 0.75) - c.from) * e;
+    c.t += dt; const s = clamp(c.t / c.T, 0, 1), u = clamp(c.t / (c.T - LEAD), 0, 1), z = clamp((c.t - c.T + LEAD) / LEAD, 0, 1), end = Math.max(0, c.ra - c.rb * 0.75), rim = Math.max(end, c.from - c.rb * 0.16), deep = c.kind === 'hard' ? c.from + (end - c.from) * s * 0.5 : c.from + (rim - c.from) * u * u + (end - rim) * z * z * (3 - 2 * z);      // they lean into each other, slowly; what is left of the way is gone in the fire
+   
     c.v = mul(c.v, Math.exp(-dt * (len(c.v) < 0.6 ? 1.1 : c.loose ? 0.05 : 0.25)));      // let go gently, it stays where you were; swung, it flies
     if (anchor) { a.v = c.v; if (!a.hauled && S.clashes.find((x) => !x.done && x.a === a.id) === c) a.p = add(a.p, c.v, dt); } else c.v = a.v; b.v = c.v;
     if (c.kind === 'gas' || c.kind === 'stars') c.n = unit(add(c.n, c.side, dt * (0.25 + 0.6 * s)));      // gas worlds spiral into each other
     b.p = add(a.p, c.n, deep); const at = add(a.p, c.n, a.r * 1.02); c.at = at;
-    a.squashD = b.squashD = c.n; a.squash += (1 - 0.10 * Math.sin(s * 3.14) - a.squash) * dt * 2; b.squash += (1 - 0.34 * s - b.squash) * dt * 2; a.squashV = b.squashV = 0;
-    a.glow = Math.max(a.glow, s * (1 - s) * 4); if (c.kind === 'rock' || c.kind === 'hard') { if (!(a.shock?.by && a.shock.by !== c && !a.shock.by.done)) a.shock = { d: turn(c.n, a.axis, -a.ang), a: 3.3 * smooth(0.12, 1, s), by: c }; b.molten = Math.min(1, b.molten + dt * 0.35); a.molten = Math.min(0.9, a.molten + dt * 0.05 * (0.4 + c.q)); a.warm = Math.min(1, a.warm + dt * 0.04 * c.q); }
+    a.squashD = b.squashD = c.n; a.squash += (1 - 0.10 * Math.sin(s * 3.14) - a.squash) * dt * 2; b.squash += (1 - 0.14 * s - b.squash) * dt * 2; a.squashV = b.squashV = 0;
+    a.glow = Math.max(a.glow, s * (1 - s) * 4); if (!c.lit && !c.soft && c.kind !== 'hard' && c.t > c.T - LEAD) { c.lit = 1; const f = c.kind === 'fed'; emit('burst', { p: f ? at : add(a.p, c.n, deep * 0.5), r: f ? b.r * 1.5 : (a.r + b.r + deep) / 2, kind: c.kind, hue: a.hue, hue2: b.hue, id: a.id, q: c.q, sec: LEAD }); }
+    if (c.kind === 'rock' || c.kind === 'hard') { b.molten = Math.min(1, b.molten + dt * 0.35); a.molten = Math.min(0.9, a.molten + dt * 0.05 * (0.4 + c.q)); a.warm = Math.min(1, a.warm + dt * 0.04 * c.q); }
     c.spray = (c.spray || 0) - dt; if (c.spray <= 0 && s < 0.85) { c.spray = 0.05; emit('spray', { p: at, n: c.n, r: b.r * Math.sqrt(Math.max(0.05, s * (1.6 - s))), k: 1 - s, kind: c.kind, hue: b.hue, hue2: a.hue, v: c.v, id: a.id }); }
     if ((c.kind === 'rock' || c.kind === 'hard') && rnd() < dt * 7 * (1 - s)) { const o = unit(add(turn(c.side, c.n, rnd(0, 6.28)), c.n, rnd(0.25, 0.9))); crumb(add(at, o, b.r * 0.5), add(c.v, o, rnd(0.05, 0.14)), b.r * rnd(0.05, 0.16), { hue: rnd() < 0.5 ? a.hue : b.hue, heat: 1, host: a.id }); }
     if (s < 1) return;
@@ -278,14 +281,14 @@ export function createWorld(seed = 1) {
     const solid = (w) => !w.raw && !w.gas && !w.star, rock = a.raw && solid(b) ? b : b.raw && solid(a) ? a : null, core = rock && !rock.lump && rock.r >= CORE, old = rock && { ...rock };
     b.gone = true; if (a.raw) { a.raw = 0; a.gas = 1; } if (a.star && b.star) a.tally = (a.tally || 1) + (b.tally || 1); unlink(b); if (b.life && !a.life && !a.star) { a.life = b.life; a.links = b.links; a.lifeT = 0; a.grown = b.grown || 0; } else if (b.life && a.life && !(b.twin && b.twin === a.id)) a.links = Math.min(24, (a.links || 4) + (b.links || 4));
     // whatever was sinking into the one that is gone now sinks into the one that took it
-    for (const x of S.clashes) if (!x.done && x.a === b.id) { const w = S.worlds.find((y) => y.id === x.b); if (!w) continue; x.a = a.id; a.clash++; const z = sub(w.p, a.p), s2 = clamp(x.t / x.T, 0, 0.9), e2 = s2 * s2 * (3 - 2 * s2) * 0.55 + s2 * 0.45, to = Math.max(0, a.r - x.rb * 0.75); x.n = unit(z); x.ra = a.r; x.from = Math.max(to, (len(z) - to * e2) / (1 - e2)); x.kind = a.star && w.star ? 'stars' : a.star ? 'fed' : isGas(a) ? 'gas' : 'rock'; }
+    for (const x of S.clashes) if (!x.done && x.a === b.id) { const w = S.worlds.find((y) => y.id === x.b); if (!w) continue; x.a = a.id; a.clash++; const z = sub(w.p, a.p); x.n = unit(z); x.ra = a.r; x.from = len(z); x.t = 0; x.lit = 0; x.kind = a.star && w.star ? 'stars' : a.star ? 'fed' : isGas(a) ? 'gas' : 'rock'; }
     if (rock) { if (core) { a.gas = 1; a.growTo = Math.max(0.062, size(m)); a.molten = 0; a.wet = 0.3; a.air = Math.max(0.6, a.air); emit('gathered', { p: a.p, r: a.r, hue: a.hue, id: a.id }); } else { Object.assign(a, { gas: 0, hue: old.hue, seed: old.seed, wet: old.wet, warm: old.warm, molten: old.molten, lump: old.lump, shard: old.shard, air: Math.min(1, old.air + (old.lump ? 0 : 0.35)) }); a.growTo = 0; if (Math.abs(a.r - old.r) > 0.0005) a.shrink = old.r; } emit('merged', { p: a.p, r: a.r, kind: 'gas', id: a.id, q: c.q }); return; }
     // two suns brought together gently are one bigger sun. Thrown into each other they burst at once, and three are more than any sun can carry
     if (c.kind === 'stars') { a.p = mix(a.p, b.p, 0.1); a.bloom = Math.min(0.21, size(m)); emit('merged', { p: a.p, r: a.r, kind: c.kind, id: a.id, q: c.q }); if (!a.clash && (a.tally >= 3 || a.bloom >= R.full || c.burst)) { a.r = a.bloom; a.bloom = 0; bang.end(a, a.tally >= 3 || a.r >= R.full ? 'hyper' : 'sn'); } return; }
-    if (c.kind === 'rock') { mark(a, c.n, clamp(0.35 + c.q * 0.8, 0.3, 1.1), 1); a.molten = Math.min(1, a.molten + c.q); a.wet = (a.wet + b.wet * c.q) / (1 + c.q); a.air = Math.min(1, a.air + (isGas(b) ? 0.5 * c.q : 0.2 * b.wet)); if (c.q > 0.12) ringOn(a, cross(c.n, c.side), 0.12 + c.q * 0.4, b.hue, 1); }
-    if (c.kind === 'gas') { mark(a, c.n, 0.3 + 0.4 * c.q, isGas(b) ? 0 : 0.5); a.hue += (b.hue - a.hue) * c.q * 0.5; a.spin = Math.min(1.4, a.spin + 0.25 * c.q); if (b.ring && !a.ring) a.ring = b.ring; }
+    if (c.kind === 'rock') { a.molten = Math.min(1, a.molten + 0.35 + c.q * 0.5); for (let i = 0, k = Math.round(5 + c.q * 12); i < k; i++) { const o = unit(add(any(), c.n, 0.35)); crumb(add(a.p, o, a.r * 1.05), add(a.v, o, rnd(0.10, 0.30)), b.r * rnd(0.05, 0.17), { hue: rnd() < 0.5 ? a.hue : b.hue, heat: 1, free: 1.2 }); } a.wet = (a.wet + b.wet * c.q) / (1 + c.q); a.air = Math.min(1, a.air + (isGas(b) ? 0.5 * c.q : 0.2 * b.wet)); }
+    if (c.kind === 'gas') { a.hue += (b.hue - a.hue) * c.q * 0.5; a.spin = Math.min(1.4, a.spin + 0.25 * c.q); if (b.ring && !a.ring) a.ring = b.ring; }
     if (!a.star) a.warm = clamp(a.warm + 0.10 * c.q, -1, 1); 
-    if (!a.star && !isGas(a) && size(m) > R.big + 0.002) crumble(a, 7, 0.12, cross(c.n, c.side)); if (isGas(a)) a.growTo = size(m); else resize(a, size(m)); emit('merged', { p: a.p, r: a.r, kind: c.kind, id: a.id, q: c.q });
+    if (!a.star && !isGas(a) && size(m) > R.big + 0.002) crumble(a, 7, 0.12, cross(c.n, c.side)); if (a.star) resize(a, size(m)); else a.growTo = isGas(a) ? size(m) : Math.min(size(m), Math.max(a.r, R.big)); emit('merged', { p: a.p, r: a.r, kind: c.kind, id: a.id, q: c.q });
   }
   const bang = createBang({ S, emit, any, rnd, inHand, collapse, shatter: (w, v) => shatter(w, v), unlink, wave: odd.gravityWave }); W.bang = bang;
   W.fate = (w) => (w.r >= R.full || w.tally >= 3 ? 'hyper' : w.r >= R.heavy ? 'sn' : 'shed'); W.nova = (w) => bang.end(w, W.fate(w));      // how a sun ends is decided by how big it is
@@ -308,7 +311,7 @@ export function createWorld(seed = 1) {
 
   // ---- one step --------------------------------------------------------------------------
   W.step = (dt) => {
-    dt = clamp(dt, 0, 0.05); S.t += dt; const ws = S.worlds; form.palms(dt, hands);
+    dt = clamp(dt, 0, 0.05); S.t += dt; const ws = S.worlds; holds(dt); form.palms(dt, hands);
     for (const w of ws) if (w.hub && (inHand(w) || w.voyage || w.sunk || w.flat || w.thrown > 0 || w.star)) w.hub = null;
     const real = dt; for (const w of ws) { const dt = real * odd.rate(w) * (w.dying === 'nova' || inHand(w) ? 1 : 1 - 0.88 * S.hush); if (w.flat) { odd.flat(w, real); continue; } if (odd.rewind(w, real)) continue; if (w.life === 'maybe') odd.maybe(w, real); if (w.spread) continue; if (w.calmT) w.calmT = Math.max(0, w.calmT - dt);
       // what a supernova leaves spins, and stays spinning: a pulsar. Stopped by a hand, a flick starts it again. A white dwarf only turns
@@ -338,10 +341,13 @@ export function createWorld(seed = 1) {
   };
   W.shell = (n) => n.kind === 'shed' ? 0.10 + 0.95 * (1 - Math.exp(-n.t / 10)) : 0.06 + 4.6 * (1 - Math.exp(-n.t / 9)) * (0.7 + 0.3 * n.power);
 
+  // where a hand holds something: at the fingertips, but following the hand. Fingers that open or close do not drag it along
+  const ends = {}; function holds(dt) { for (const s of ['left', 'right']) { const h = hands[s]; if (!h || !h.pinch) { ends[s] = null; continue; } const rel = sub(h.pinchAt, h.p), e = ends[s] ||= { rel }; e.rel = mix(e.rel, rel, 1 - Math.exp(-dt * 7)); e.at = add(h.p, e.rel); } }
   function carry(w, dt) {
-    const at = w.held.map((s) => hands[s]).filter(Boolean); if (!at.length) { w.held = []; return; }
+    const at = w.held.map((s) => hands[s] && { ...hands[s], pinchAt: w.growing ? hands[s].pinchAt : ends[s]?.at || hands[s].pinchAt }).filter(Boolean); if (!at.length) { w.held = []; return; }
     const two = at.length > 1, c = two ? mix(at[0].pinchAt, at[1].pinchAt, 0.5) : w.growing ? at[0].pinchAt : add(at[0].pinchAt, w.grip || (w.grip = sub(w.p, at[0].pinchAt)));
-    if (w.growing || two) w.grip = null; const was = w.p; w.p = mix(w.p, c, 1 - Math.exp(-dt * 26)); w.v = mix(w.v, mul(sub(w.p, was), 1 / Math.max(dt, 1e-3)), 0.4);
+    if (w.growing || two) w.grip = null; if (!two || w.growing) w.grip2 = null; else { w.grip2 ??= sub(w.p, c); w.grip2 = mul(w.grip2, Math.exp(-dt * 1.2)); }      // a second hand takes hold: it comes to the middle between the two slowly
+    const was = w.p; if (w.at0 && !w.growing && w.at0.n === at.length) w.p = add(w.p, sub(c, w.at0.c)); w.at0 = { c, n: at.length }; w.p = mix(w.p, w.grip2 ? add(c, w.grip2) : c, 1 - Math.exp(-dt * 26)); w.v = mix(w.v, mul(sub(w.p, was), 1 / Math.max(dt, 1e-3)), 0.4);
     const span = two ? dist(at[0].pinchAt, at[1].pinchAt) : 0;
     const calm = two && Math.abs(span - (w.span ?? span)) / Math.max(dt, 1e-3) < 0.09 && len(at[0].v) < 0.28 && len(at[1].v) < 0.28; w.span = (w.span ?? span) + (span - (w.span ?? span)) * (1 - Math.exp(-dt * 9)); w.still = calm && (!w.growing || span > 0.09) ? (w.still || 0) + dt : 0;
     if (!two) { w.opened = 0; w.pull = null; } else if (w.star === 1 && !w.growing) { w.opened = Math.max(w.opened || 0, span); const near = span < Math.min(w.opened * 0.62, w.opened - 0.07); if (near) { w.squashD = unit(sub(at[1].pinchAt, at[0].pinchAt)); w.squash += (0.88 - w.squash) * dt * 6; w.squashV = 0; } }
@@ -389,20 +395,27 @@ export function createWorld(seed = 1) {
     if (w.growing || w.freed > 0.25) { w.feel = []; return; } w.feel = []; const give = isGas(w) ? 0.30 : w.star ? 0.45 : 0.92; let hit = 0, axis = [0, 0, 0];
     for (const side of ['left', 'right']) { const h = hands[side]; if (!h || dist(h.p, w.p) > w.r + 0.24 || (w.shy === side && w.shyT < 1.5)) continue;
       for (const q of parts(h)) { if (h.pinch && (q.k === 'index-finger-tip' || q.k === 'thumb-tip')) continue; const d = sub(w.p, q.p), l = len(d), deep = w.r + q.r - l; if (deep <= 0) { if (deep > -0.004) feelAt(w, q, 0.001, dt); continue; }
-        const o = l > 1e-4 ? mul(d, 1 / l) : h.n; w.p = add(w.p, o, deep * give * 0.55); const rel = sub(q.v, w.v), into = dot(rel, o), slip = add(rel, o, -into);
+        const o = l > 1e-4 ? mul(d, 1 / l) : h.n; const rel = sub(q.v, w.v), into = dot(rel, o); w.p = add(w.p, o, Math.min(deep * give * 0.55, dt * (0.06 + Math.max(0, dot(q.v, o)) * 1.1 + deep * 3))); const slip = add(rel, o, -into);
         if (into > 0) w.v = add(w.v, o, into * give * 0.7); w.v = add(w.v, slip, Math.min(1, dt * 5)); rub(w, mul(o, -1), slip, dt * 0.55); feelAt(w, q, deep, dt); axis = add(axis, [o[0] * o[0], o[1] * o[1], o[2] * o[2]]); hit++; } }
     if (hit) { w.v = mul(w.v, Math.exp(-dt * 3.5)); w.thrown = 0; w.touching = 0.3; if (hit > 1 && (isGas(w) || w.star)) { const m = Math.max(...axis), k = axis.indexOf(m); w.squashD = [0, 1, 2].map((i) => (i === k ? 1 : 0)); w.squash += (0.90 - w.squash) * dt * 5; } } else w.touching = Math.max(0, (w.touching || 0) - dt);
   }
   // it lies in the palm: any world small enough for one hand, or a big one between two
   // where the fingers begin, a little clear of the skin: cradled between the palm and the fingers
-  const spot = (w, h) => add(h.fwd ? add(h.p, h.fwd, 0.034 + 0.16 * Math.min(w.r, 0.06)) : h.p, h.n, w.r + (h.fwd ? 0.027 : 0.020) + 0.012 * h.fist), flatOf = (w, h) => add(h.p, h.n, w.r + 0.020);
+  // it lies over the knuckles, further out the bigger it is, so that it never reaches back over the wrist; and as high as the curled fingers ask
+  const spot = (w, h) => {
+    if (!h.hub) return spot0(w, h); const d = sub(h.hub, h.p), flat = add(add(h.p, sub(d, mul(h.n, dot(d, h.n)))), h.fwd, 0.7 * Math.max(0, w.r - 0.040)); let high = w.r + 0.020;
+    for (const q of h.solid || []) { if (q.palm) continue; const e = sub(q.p, flat), up = dot(e, h.n), out = len(sub(e, mul(h.n, up))), need = w.r + q.r + 0.002; if (out < need) high = Math.max(high, Math.min(w.r + 0.050, up + Math.sqrt(need * need - out * out))); }
+    return add(flat, h.n, high);
+  };
+  const core = (h) => h.hub || h.p;      // the middle of the whole hand (play/gestures.js)
+  const spot0 = (w, h) => add(h.fwd ? add(h.p, h.fwd, 0.034 + 0.16 * Math.min(w.r, 0.06)) : h.p, h.n, w.r + (h.fwd ? 0.027 : 0.020) + 0.012 * h.fist), flatOf = (w, h) => add(h.p, h.n, w.r + 0.020);
   // let go of: that hand does not catch it again until it has moved away, and does not push it as it goes
   const away = (w, dt) => { if (!w.shy) return; w.shyT = (w.shyT || 0) + dt; const h = hands[w.shy]; if (!h || dist(h.p, w.p) > w.r + 0.15) { w.shy = null; w.shyT = 0; } }, letGo = (w, side) => { w.shy = side; w.shyT = 0; };
   function inPalm(w, dt) {
     away(w, dt); if (w.palm) return; if (w.growing || w.flat || w.persp || w.freed > 0 || w.cut?.k > 0.2) { w.lie = 0; return; } let best = null;
     for (const side of ['left', 'right']) { const h = hands[side]; if (!h || h.pinch || h.fist > 0.8 || w.r > 0.068 || w.shy === side || (h.n[1] < 0.30 && !w.voyage && !w.thrown) || S.worlds.some((x) => x !== w && (x.palm === side || x.palm === 'both'))) continue; if (Math.min(dist(w.p, spot(w, h)), dist(w.p, flatOf(w, h))) < 0.028 + w.r * 0.30 && len(sub(w.v, h.v)) < 0.9) best = side; }
-    const L = hands.left, Rr = hands.right; if (!best && L && Rr && !L.pinch && !Rr.pinch && w.r > 0.05) { const a = sub(w.p, L.p), b = sub(w.p, Rr.p); if (len(a) < w.r + 0.055 && len(b) < w.r + 0.055 && dot(unit(a), L.n) > 0.3 && dot(unit(b), Rr.n) > 0.3 && dot(unit(a), unit(b)) < -0.25) best = 'both'; }
-    w.lie = best ? (w.lie || 0) + dt : 0; if (w.lie > 0.10) { w.palm = best; w.lain = 0; w.lie = 0; w.top = 0; w.down = 0; w.crush = 0; w.thrown = 0; w.loose = 0; emit('settled', { p: w.p, r: w.r, hue: w.hue, side: best }); }
+    const L = hands.left, Rr = hands.right; if (!best && L && Rr && !L.pinch && !Rr.pinch && w.r > 0.05) { const a = sub(w.p, core(L)), b = sub(w.p, core(Rr)); if (len(a) < w.r + 0.055 && len(b) < w.r + 0.055 && dot(unit(a), L.n) > 0.3 && dot(unit(b), Rr.n) > 0.3 && dot(unit(a), unit(b)) < -0.25) best = 'both'; }
+    w.lie = best ? (w.lie || 0) + dt : 0; if (w.lie > 0.10) { w.palm = best; w.lain = 0; w.hold = null; w.goal = null; w.lie = 0; w.top = 0; w.down = 0; w.crush = 0; w.thrown = 0; w.loose = 0; emit('settled', { p: w.p, r: w.r, hue: w.hue, side: best }); }
   }
   // the hand was fast and is stopping: that is a throw. Gives back how fast it leaves
   function fling(w, v, dt) { const sp = len(v); if (sp > (w.top || 0)) { w.top = sp; w.topV = v; } else w.top *= Math.exp(-dt * 2.5); if (w.top > 1.25 && sp < w.top * 0.70) { const o = mul(w.topV, Math.min(1.1, 3 / w.top)); w.top = 0; return o; } return null; }
@@ -410,13 +423,15 @@ export function createWorld(seed = 1) {
   function drift(w, dt) { w.p = add(w.p, w.v, dt); if (w.voyage) return; const v = len(w.v); if (v > 0.02) bounds(w, dt); if (w.p[1] < w.r * 0.4) { if (w.v[1] < -0.9) set(w); w.p[1] = w.r * 0.4; w.v[1] = Math.abs(w.v[1]) * 0.5; } if (w.dying === 'nova' && v > 0.5) for (const o of S.worlds) if (o !== w && !o.gone && !o.sunk && dist(o.p, w.p) < o.r + w.r) { set(w); break; } }
   const set = (w) => { if (w.dying === 'nova' && w.dieT < (w.wait ?? 11)) { w.dieT = w.wait ?? 11; emit('trigger', { p: w.p, r: w.r }); } };
   function rest(w, dt) {
-    w.feel = []; const drop = (v, why) => { w.palm = null; w.freed = 0.45; w.v = v; const s = len(v); w.thrown = s > 0.7 ? 1.5 : 0; if (!w.dying) settle(w, s); emit('throw', { p: w.p, v, r: w.r, hue: w.hue, why }); W.flung?.(w, v); };
+    w.feel = []; const drop = (v, why) => { w.palm = null; w.hold = null; w.goal = null; w.ease = 0; w.freed = 0.45; w.v = v; const s = len(v); w.thrown = s > 0.7 ? 1.5 : 0; if (!w.dying) settle(w, s); emit('throw', { p: w.p, v, r: w.r, hue: w.hue, why }); W.flung?.(w, v); };
     const both = w.palm === 'both', hs = (both ? ['left', 'right'] : [w.palm]).map((s) => hands[s]); if (hs.some((h) => !h || h.pinch)) { if (!both && hs[0]) letGo(w, w.palm); return drop(mul(w.v, 0.6), 'lost'); }
-    const h = hs[0], v = both ? mix(hs[0].v, hs[1].v, 0.5) : h.v, sp = len(v), goal = both ? mix(hs[0].p, hs[1].p, 0.5) : spot(w, h), was = w.p; w.p = mix(w.p, goal, 1 - Math.exp(-dt * (both ? 16 : 24) * Math.min(1, 0.25 + (w.lain = (w.lain || 0) + dt) * 1.5))); w.v = mul(sub(w.p, was), 1 / Math.max(dt, 1e-3));
+    const h = hs[0], v = both ? mix(hs[0].v, hs[1].v, 0.5) : h.v, sp = len(v), goal = both ? mix(core(hs[0]), core(hs[1]), 0.5) : spot(w, h), was = w.p; w.lain = (w.lain || 0) + dt; w.hold ??= sub(w.p, goal); w.hold = mul(w.hold, Math.exp(-dt * 1.7 * Math.min(1, w.lain))); if (w.goal) w.p = add(w.p, sub(goal, w.goal)); w.goal = goal; w.p = mix(w.p, add(goal, w.hold), 1 - Math.exp(-dt * (both ? 16 : 24)));      // it rides along with the hand, and does not trail behind it
+         // it stays where it was caught, and only drifts to where it lies best
+    w.v = mul(sub(w.p, was), 1 / Math.max(dt, 1e-3));
     for (const q of hs.flatMap(parts)) { const deep = w.r + q.r + 0.004 - dist(q.p, w.p); if (deep > 0) { feelAt(w, q, deep, dt); const o = unit(sub(q.p, w.p)), rel = sub(q.v, v); if (!q.palm && len(rel) > 0.05) rub(w, o, add(rel, o, -dot(rel, o)), dt * 0.5); } }      // fingers turn it where it lies
     // thrown: the hand was fast and is stopping. let go of: the hand turned on its side, or further, with the fingers open. It stays where it is then
     const out = fling(w, v, dt); if (out) return drop(out, 'thrown');
-    if (both) { if (dist(hs[0].p, hs[1].p) > w.r * 2 + 0.17) return drop(mul(v, 0.8), 'opened'); const near = dist(hs[0].p, hs[1].p); const k = clamp((w.r * 2 + 0.05 - near) / 0.10, 0, 0.3); w.flatT = near < w.r * 1.25 + 0.02 ? (w.flatT || 0) + dt : 0; if (w.flatT > 0.3 && !w.star) { w.flatT = 0; const c = w.p.slice(); if (odd.flatten(w, c, unit(sub(head, c)), 0)) return; } w.squashD = unit(sub(hs[1].p, hs[0].p)); w.squash += (1 - k - w.squash) * dt * 7; w.squashV = 0; return; }
+    if (both) { const near = dist(core(hs[0]), core(hs[1])); if (near > w.r * 2 + 0.17) return drop(mul(v, 0.8), 'opened'); const k = clamp((w.r * 2 + 0.05 - near) / 0.10, 0, 0.3); w.flatT = near < w.r * 1.25 + 0.02 ? (w.flatT || 0) + dt : 0; if (w.flatT > 0.3 && !w.star) { w.flatT = 0; const c = w.p.slice(); if (odd.flatten(w, c, unit(sub(head, c)), 0)) return; } w.squashD = unit(sub(hs[1].p, hs[0].p)); w.squash += (1 - k - w.squash) * dt * 7; w.squashV = 0; return; }
     w.down = h.n[1] < 0.15 && h.fist < 0.45 ? w.down + dt : 0; if (w.down > 0.22) { letGo(w, w.palm); return drop(add(mul(v, 0.15), h.n, 0.02), 'tipped'); }
     // closed hard round a small world, it breaks into asteroids
     if (isGas(w) || w.star) { w.squashD = h.n; w.squash += (1 - 0.24 * smooth(0.3, 0.9, h.fist) - w.squash) * dt * 7; w.squashV = 0; } else { w.crush = h.fist > 0.86 ? (w.crush || 0) + dt : Math.max(0, (w.crush || 0) - dt * 2); w.crack = w.crush / 0.8; if (w.crush > 0.8) { w.gone = true; w.crack = 0; for (let i = 0; i < 6 + w.r * 260; i++) { const d = any(); crumb(add(w.p, d, w.r * rnd(0.2, 0.9)), add(v, d, rnd(0.05, 0.28)), w.r * rnd(0.12, 0.30), { hue: w.hue + rnd(-0.05, 0.05), heat: rnd(0.3, 1) }); } if (w.life) { const c = chem.cell(w.life, w.p, add(v, [0, 0.2, 0]), w.links || 5); c.shy = 6; } emit('crush', { p: w.p, r: w.r, hue: w.hue }); } }
@@ -430,14 +445,15 @@ export function createWorld(seed = 1) {
     { const q = odd.pull(w.p); if (q && w.thrown) a = add(a, q, w.star === 3 ? 0 : 0.8); const b = odd.inside(w.p); if (b?.law === 'up') { a = mul(a, -1.5); a[1] += 0.14; } if (w.calmT) a = [0, 0, 0]; }
     for (const n of S.novas) if (n.t < 3 && n.kind !== 'shed') a = add(a, unit(sub(w.p, n.p)), 0.02);
     const dh = sub(w.p, head), lh = len(dh); if (lh < 0.42 + w.r && !(isHole(w) && len(w.v) < 0.25)) a = add(a, unit(dh), 3 * (0.42 + w.r - lh));       // nothing comes at a face. But a black hole that stands still lets you come to it (fall.js)
-    if (H) { const d = sub(H.p, w.p), l = Math.max(len(d), 0.1); a = add(a, unit(d), H.gm / (l * l)); }
+    const soft = (w.ease = Math.min(1, (w.ease ?? 1) + dt / 2.2)) ** 2;      // let go of, it sets off slowly
+    if (H) { const d = sub(H.p, w.p), l = Math.max(len(d), 0.1); a = add(a, unit(d), H.gm / (l * l)); } if (soft < 1) a = mul(a, soft);
     w.v = add(w.v, a, dt);
     // round something heavier: eased toward a circle, so systems last. Otherwise it slowly comes to rest
     if (w.loop) return bounds(w, dt); const Q = H || host; if (Q && !w.thrown) {
       const d = sub(w.p, Q.p), l = len(d), o = unit(d), rel = sub(w.v, Q.v), tan = add(rel, o, -dot(rel, o)), st = len(tan), need = Math.sqrt(H ? H.gm / l : best * l);
       const inward = -dot(rel, o), aimed = inward > need * 1.5;      // pushed straight at it: let it hit. Anything else is swept into a circle, even from rest
       if (w.laneOf !== Q.id || w.touching > 0 || aimed || !H && Math.abs(w.lane - l) > 0.14) { w.lane = l; w.laneOf = Q.id; } if (H && (aimed || l > H.r * 9 + 0.5)) w.hub = null; else if (!H && !aimed && host.star === 1 && !w.star) w.hub = hubOf(host);      // it keeps the path it was given, until something moves it
-      if (!aimed) { const hole = !H && isHole(host), least = Q.r * (hole ? 5.2 : H || host.star ? 3.2 : 2.5) + w.r * 1.6, way = st > need * 0.2 ? unit(tan) : unit(cross(Math.abs(o[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], o)), wish = add(mul(way, need), o, clamp((Math.max(least, hole ? 0 : w.lane) - l) * 0.6, hole ? 0 : -0.05, 0.12)); w.v = add(Q.v, mix(rel, wish, 1 - Math.exp(-dt * (st > need * 0.6 ? 0.8 : 3)))); w.orbit = Q.id; }
+      if (!aimed) { const hole = !H && isHole(host), least = Q.r * (hole ? 5.2 : H || host.star ? 3.2 : 2.5) + w.r * 1.6, way = st > need * 0.2 ? unit(tan) : unit(cross(Math.abs(o[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], o)), wish = add(mul(way, need), o, clamp((Math.max(least, hole ? 0 : w.lane) - l) * 0.6, hole ? 0 : -0.05, 0.12)); w.v = add(Q.v, mix(rel, wish, 1 - Math.exp(-dt * (st > need * 0.6 ? 0.8 : 3) * (soft < 1 ? 0.12 + 0.5 * soft : 1)))); w.orbit = Q.id; }
     } else { w.v = mul(w.v, Math.exp(-dt * (w.thrown ? 0.12 : w.star === 1 ? 1.5 : 0.45))); w.orbit = 0; }      // a sun left alone stays where it was put
     const s = len(w.v); if (s > 3) w.v = mul(w.v, 3 / s); w.p = add(w.p, w.v, dt);
     bounds(w, dt); water(w);

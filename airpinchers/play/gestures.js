@@ -20,7 +20,10 @@ export function createGestures(onStrike) {
     const fist = Math.min(1, Math.max(0, (1 - curl / 6) / 1.15));
     const gap = len(sub(J['thumb-tip'], tip));
     const solid = [{ p, r: 0.020, palm: 1 }]; for (const [k, r] of SOLID) if (J[k]) solid.push({ p: J[k], r, tip: k.endsWith('-tip'), k });
-    return G.feel(side, { p, tip, n, fwd, fist, gap, solid, pinchAt: mid(J['thumb-tip'], tip) }, head, dt);
+    // where a thing lies best in an open hand: over the knuckles, a little toward the fingers. Not from the fingertips: when they curl, as
+    // they do in any hand that rests, they would draw it back to the wrist
+    const hub = [0, 1, 2].map((i) => FINGERS.reduce((q, f) => q + J[`${f}-phalanx-proximal`][i], 0) / 4 + fwd[i] * 0.016);
+    return G.feel(side, { p, tip, n, fwd, fist, gap, solid, hub, pinchAt: mid(J['thumb-tip'], tip) }, head, dt);
   };
   // the same from anything else that can point: a controller, a mouse, a test
   G.feel = (side, h, head, dt) => {
@@ -37,7 +40,7 @@ export function createGestures(onStrike) {
     }
     // how fast each part moves, so that it can push
     const old = s.solid; if (h.solid) for (const q of h.solid) { const o = old && dt > 0 && old.find((x) => x.k === q.k); q.v = o ? q.p.map((x, i) => { const v = (x - o.p[i]) / dt; return Math.abs(v) < 8 ? o.v[i] + (v - o.v[i]) * (1 - Math.exp(-dt / 0.03)) : 0; }) : [0, 0, 0]; } s.solid = h.solid || null;
-    return (G.hands[side] = { on: true, solid: h.solid, p: h.p, v: s.v.slice(), n: h.n, fwd: h.fwd, tip: h.tip, pinchAt: h.pinchAt, pinch: s.pinch, fist: h.fist });
+    return (G.hands[side] = { on: true, solid: h.solid, p: h.p, hub: h.hub, v: s.v.slice(), n: h.n, fwd: h.fwd, tip: h.tip, pinchAt: h.pinchAt, pinch: s.pinch, fist: h.fist });
   };
   return G;
 }

@@ -7,7 +7,7 @@
 // far away that both eyes see the same, so it is painted once, a strip each frame, and the window shows that picture.
 // Days go by quickly there. The world itself is no faster for it.
 import * as THREE from 'three';
-import { heatColor } from './worlds.js?v=23';
+import { heatColor } from './worlds.js?v=27';
 const WIDE = 150, LOW = -56, HIGH = 32, GW = 2048, GH = 1200, PW = 1408, PH = 880, CELLS = [8, 8], DAY = 64, BODIES = 3;      // degrees, degrees, degrees, texels, the picture's texels, pieces, seconds
 const ease = (x) => x * x * (3 - 2 * x), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 

@@ -3,7 +3,7 @@
 // The figure is one skin without joints, worked out once from a few rounded shapes, and bent for each person by how
 // they stand (pose.js). In your own room, where you can see somebody as they are, only a thin haze is left.
 import * as THREE from 'three';
-import { LIGHTS, NL } from './worlds.js?v=23';
+import { LIGHTS, NL } from './worlds.js?v=27';
 import { pose, REST, BONES } from './pose.js?v=1';
 
 // ---- the figure at rest: rounded rods and lumps, each belonging to one bone. [bone, from, to, thickness there, thickness here, flatter front to back] ----

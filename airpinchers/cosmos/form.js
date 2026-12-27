@@ -31,13 +31,14 @@ export function createForm({ S, emit, rnd, settle, R }) {
   F.stop = (w) => { if (w.form === undefined || w.raw) return; w.form = undefined; w.heart = 0; w.tat = 0; w.cook = 0; if (w.warm > 0.35) w.settle = 1; emit('halfway', { p: w.p, r: w.r, hue: w.hue, id: w.id }); };
 
   // ---- between two open palms that face each other. Nothing has to touch, and the hands need not press
+  // held between them means over the knuckles of both, not between the wrists
   F.palms = (dt, hands) => {
-    const L = hands.left, Q = hands.right; let c = F.now; const on = !!c, a = L && Q ? sub(Q.p, L.p) : null, span = a ? len(a) : 0, ax = a ? unit(a) : null, need = on ? 0.15 : 0.38;
-    let ok = a && !L.pinch && !Q.pinch && L.fist < 0.62 && Q.fist < 0.62 && span > 0.07 && span < 0.75 && dot(L.n, ax) > need && dot(Q.n, ax) < -need && len(L.v) < (on ? 1 : 0.5) && len(Q.v) < (on ? 1 : 0.5); const mid = a ? add(L.p, a, 0.5) : null;
+    const L = hands.left, Q = hands.right, at = (h) => h.hub || h.p; let c = F.now; const on = !!c, a = L && Q ? sub(at(Q), at(L)) : null, span = a ? len(a) : 0, ax = a ? unit(a) : null, need = on ? 0.15 : 0.38;
+    let ok = a && !L.pinch && !Q.pinch && L.fist < 0.62 && Q.fist < 0.62 && span > 0.07 && span < 0.75 && dot(L.n, ax) > need && dot(Q.n, ax) < -need && len(L.v) < (on ? 1 : 0.5) && len(Q.v) < (on ? 1 : 0.5); const mid = a ? add(at(L), a, 0.5) : null;
     if (c) { if (ok) c.near = Math.min(c.near, span); if (c.w.gone || c.w.dying || c.w.clash || c.w.held.length || c.w.sunk || c.w.star > 1) { c.w.cradled = 0; F.now = c = null; } else if (ok && (span > c.near + 0.17 || dist(c.w.p, mid) > 0.16 + c.w.r)) ok = false; }
     if (!c) { if (!ok) return; let best = null, bd = Math.max(0.09, span * 0.34); for (const w of S.worlds) { if (!(w.raw || w.form !== undefined) || w.star || w.gone || w.sunk || w.held.length || w.clash || w.dying || w.flat) continue; const d = dist(w.p, mid); if (d < bd) { bd = d; best = w; } } if (!best) return; c = F.now = { w: best, t: 0, lost: 0, near: span }; best.palm = null; best.cradled = 1; best.growing = false; emit('cradle', { p: best.p, r: best.r, hue: best.hue }); }
     const w = c.w; if (!ok) { c.lost += dt; w.v = w.v.map((x) => x * Math.exp(-dt * 6)); if (c.lost < 0.35) return; w.cradled = 0; F.now = null; w.freed = 0.45; w.busy = 0; F.stop(w); settle(w, 0); return; }
-    c.lost = 0; c.t += dt; const was = w.p; w.p = add(w.p, sub(mid, w.p), 1 - Math.exp(-dt * 8)); w.v = sub(w.p, was).map((x) => x / Math.max(dt, 1e-3)); w.feel = []; if (c.t > 0.3) { w.cooking = F.hold(w, dt) ? 1 : 0; if (w.cooking && (c.tick = (c.tick || 0) - dt) <= 0) { c.tick = 0.05; c.side = !c.side; emit('cook', { p: (c.side ? L : Q).p, to: w.p, r: w.r, hue: w.hue }); } }
+    c.lost = 0; c.t += dt; const was = w.p; w.p = add(w.p, sub(mid, w.p), 1 - Math.exp(-dt * 8)); w.v = sub(w.p, was).map((x) => x / Math.max(dt, 1e-3)); w.feel = []; if (c.t > 0.3) { w.cooking = F.hold(w, dt) ? 1 : 0; if (w.cooking && (c.tick = (c.tick || 0) - dt) <= 0) { c.tick = 0.05; c.side = !c.side; emit('cook', { p: at(c.side ? L : Q), to: w.p, r: w.r, hue: w.hue }); } }
   };
   return F;
 }

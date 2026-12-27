@@ -1,6 +1,6 @@
 // How the stranger things look: the mouths of a wormhole, the beams of a dead star, bubbles.
 import * as THREE from 'three';
-import { heatColor, LIFE } from './worlds.js?v=23';
+import { heatColor, LIFE } from './worlds.js?v=27';
 import { seeSky } from './fluid.js?v=3';
 
 const OVER = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor }, ADD = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };

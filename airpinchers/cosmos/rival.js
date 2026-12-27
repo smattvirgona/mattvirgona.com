@@ -1,7 +1,7 @@
 // The other keeper when nobody else is there. It has a whole cosmos of its own to look after, under the same rules
 // (sim.js, keepers.js), and does in it what a person does, at about the speed of one. Also shows how it goes on a screen.
-import { createWorld, R } from './sim.js?v=19';
-import { createKeepers, levels, CALM } from './keepers.js?v=16';
+import { createWorld, R } from './sim.js?v=23';
+import { createKeepers, levels, CALM } from './keepers.js?v=17';
 import { band } from './climate.js?v=3';
 const add = (a, b, s = 1) => a.map((x, i) => x + b[i] * s), sub = (a, b) => add(a, b, -1), len = (a) => Math.hypot(...a), unit = (a) => { const l = len(a) || 1; return a.map((x) => x / l); }, rnd = (a = 1, b = 0) => b + (a - b) * Math.random();
 

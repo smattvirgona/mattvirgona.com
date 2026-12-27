@@ -1,7 +1,7 @@
 // How worlds look. Each is one flat card facing the eye on which a true sphere is worked out for every
 // pixel: no polygons, right for each eye, with its air, its ring and the shadows they throw on each other.
 import * as THREE from 'three';
-import { isGas, R } from './sim.js?v=19';
+import { isGas, R } from './sim.js?v=23';
 import { LIVES, sortOf } from './living.js?v=2';
 import { FLUID } from './fluid.js?v=3';
 import { stormy } from './climate.js?v=3';

@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { createHands } from '../hands.js?v=17';
+import { createHands } from '../hands.js?v=19';
 import { createWorld, GAMES } from './sim.js?v=6';
 import { createMusic } from './music.js?v=11';
 import { createCounts } from '../counts.js?v=1';
 import { createHole, noiseTexture } from './hole.js?v=5';
 import { createStreaks, createTrails, createLumps, createSky } from './light.js?v=4';
-import { createGestures } from './gestures.js?v=2';
+import { createGestures } from './gestures.js?v=5';
 import { createNet } from './net.js?v=5';
-import { createSounds } from '../sounds.js?v=11';
+import { createSounds } from '../sounds.js?v=12';
 import { createLabel } from './label.js?v=1';
 import { createBot } from './bot.js?v=2';
 
